@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>TORRE INFINITA</title>
+<meta name="claude:search" content="Jogo vertical 9:16 de construção automática de uma parede gigante de tijolos vermelhos entre duas estruturas metálicas, com céu azul. Um tijolo é colocado a cada 5 segundos; a cada 300 blocos a camada fica protegida por uma barreira azul. Presentes e bombas simulados ou vindos de eventos de live reduzem ou aumentam a torre. Feito para transmissões ao vivo no celular; parecido com jogos de live interativa e tower builder.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#7ec8f0">
+<style>
+/* ===== Estilos globais =====
+   Interface leve: sem blur, sem sombras pesadas (bom para bateria no iPhone). */
+:root{--blue:#4fc3ff;--ink:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b1220;overflow:hidden;overscroll-behavior:none;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",Roboto,sans-serif;color:var(--ink);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+/* ===== Palco 9:16 ===== */
+#stage{position:fixed;top:0;left:50%;overflow:hidden;background:#9fd8f7}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hud{position:absolute;inset:0;pointer-events:none}
+/* ===== Painel de informações ===== */
+#top{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px)}
+.ttl{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;font-weight:800;margin-bottom:5px;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.ttl span:first-child{letter-spacing:.28em}
+#tSpd{letter-spacing:.03em;font-size:10px;background:rgba(8,18,38,.55);border-radius:8px;padding:2px 7px}
+#tSpd.fast{background:rgba(255,170,0,.95);color:#2a1700}
+#top{pointer-events:none}
+#hud.tk #top{top:calc(env(safe-area-inset-top,0px) + 11.5%)}
+.stats{display:flex;gap:6px}
+.chip{flex:1;background:rgba(8,18,38,.64);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:5px 4px 4px;text-align:center}
+.chip b{display:block;font-size:19px;line-height:1.1;font-variant-numeric:tabular-nums}
+.chip span{font-size:8.5px;letter-spacing:.14em;opacity:.72;font-weight:700}
+.chip.blue{border-color:rgba(80,190,255,.65)}.chip.blue b{color:#8ddaff}
+.prog{position:relative;margin-top:6px;height:18px;border-radius:9px;background:rgba(8,18,38,.64);border:1px solid rgba(255,255,255,.14);overflow:hidden}
+#pBar{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ff7a45,#ffd166);transition:width .35s}
+#pTxt{position:relative;text-align:center;font-size:10.5px;font-weight:800;line-height:17px;text-shadow:0 1px 2px #000}
+#rkStrip{margin-top:5px;background:rgba(8,18,38,.64);border:1px solid rgba(255,255,255,.14);border-radius:9px;padding:3px 8px;font-size:10.5px;font-weight:800;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rkStrip i{font-style:normal;color:#ffd166}
+#lastV{margin-top:3px;padding:0 2px;font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000,0 0 6px #000}
+#feed{position:fixed;left:12px;top:50%;width:62%;display:flex;flex-direction:column;gap:3px}
+#feed div{background:rgba(8,18,38,.62);border-radius:8px;padding:3px 8px;font-size:11px;font-weight:700;max-width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:fd 4.2s forwards}
+@keyframes fd{0%{opacity:0;transform:translateX(-10px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0}}
+#banner{position:absolute;left:0;right:0;top:62%;text-align:center;opacity:0;pointer-events:none}
+#banner.show{animation:bn 2.6s forwards}
+@keyframes bn{0%{opacity:0;transform:scale(.6)}10%{opacity:1;transform:scale(1.08)}16%{transform:scale(1)}85%{opacity:1}100%{opacity:0;transform:scale(1.03)}}
+#bTitle{display:inline-block;white-space:nowrap;font-size:24px;font-weight:900;letter-spacing:.04em;padding:6px 18px;border-radius:14px;color:#fff;
+  background:rgba(10,40,90,.82);border:2px solid #4fc3ff;text-shadow:0 0 12px #4fc3ff,0 2px 2px #000}
+#bSub{margin-top:6px;font-size:13px;font-weight:800;text-shadow:0 1px 3px #000}
+#banner.bad #bTitle{background:rgba(90,10,10,.85);border-color:#ff6b4a;text-shadow:0 0 12px #ff6b4a,0 2px 2px #000;font-size:24px}
+#banner.safe #bTitle{font-size:20px}
+/* ===== Controles administrativos (ocultáveis) ===== */
+#gear{position:absolute;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:42px;height:42px;border-radius:21px;border:0;
+  background:rgba(8,18,38,.55);color:#fff;font-size:20px;opacity:.55;z-index:26}
+#gear.hide{display:none}
+#hot{position:absolute;right:0;bottom:0;width:70px;height:70px;z-index:25}
+#admin{position:absolute;left:0;right:0;bottom:0;max-height:80%;overflow-y:auto;-webkit-overflow-scrolling:touch;z-index:40;
+  background:rgba(10,16,30,.97);border-radius:18px 18px 0 0;padding:12px 12px calc(env(safe-area-inset-bottom,0px) + 16px);
+  transform:translateY(105%);transition:transform .25s;font-size:13px}
+#admin.open{transform:none}
+#admin h3{margin:12px 0 6px;font-size:11px;letter-spacing:.16em;opacity:.7}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.b{min-height:44px;border:0;border-radius:10px;background:#26365a;color:#fff;font-weight:800;font-size:12px;padding:4px}
+.b.red{background:#7a2420}.b.gold{background:#8a6410}.b.green{background:#1f6b45}.b.pink{background:#8a2a55}.b.wide{grid-column:span 3}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0}
+.row label{flex:1;font-size:12px;opacity:.9}
+.row input[type=number],.row input[type=text]{width:84px;min-height:34px;border-radius:8px;border:1px solid #3a4a70;background:#101b33;color:#fff;font-size:14px;padding:0 8px;text-align:right}
+.row input[type=text]{width:130px;text-align:left}
+.row input[type=checkbox]{width:22px;height:22px}
+.bar{display:flex;justify-content:space-between;align-items:center}
+#admin textarea{width:100%;min-height:62px;border-radius:8px;border:1px solid #3a4a70;background:#101b33;color:#fff;font-size:11px;padding:6px;-webkit-user-select:text;user-select:text}
+.note{font-size:10.5px;opacity:.65;line-height:1.4;margin-top:4px}
+.row input[type=file]{width:150px;font-size:10px}
+.row .mini{min-height:30px;padding:0 10px;border-radius:8px;border:0;background:#26365a;color:#fff;font-weight:700;font-size:11px}
+#rk10 ol{margin:0 0 4px;padding-left:20px;font-size:12px;line-height:1.55}
+#rk10 h4{margin:8px 0 2px;font-size:10px;letter-spacing:.14em;opacity:.7}
+.bar b{letter-spacing:.14em}
+/* ===== Confirmação e tela inicial ===== */
+.modal{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(5,10,22,.78)}
+.modal.open{display:flex}
+.box{width:82%;background:#14213f;border:1px solid #3a4a70;border-radius:16px;padding:18px;text-align:center}
+.box p{margin:0 0 14px;font-size:14px;line-height:1.4}
+.box .grid{grid-template-columns:1fr 1fr}
+#start{z-index:70;background:linear-gradient(#5db5ec,#bfe6f8)}
+#start .box{background:rgba(10,24,52,.88)}
+#start h1{margin:0 0 4px;font-size:30px;letter-spacing:.1em}
+#start small{display:block;margin-top:12px;opacity:.75;font-size:11px;line-height:1.4}
+#start .b{width:100%;min-height:52px;font-size:16px;background:#e0532f}
+</style>
+
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud" class="tk">
+    <div id="top">
+      <div class="ttl"><span>TORRE INFINITA</span><span id="tSpd"></span></div>
+      <div class="stats">
+        <div class="chip"><b id="sTotal">0</b><span>BLOCOS</span></div>
+        <div class="chip blue"><b id="sProt">0</b><span>PROTEGIDOS</span></div>
+        <div class="chip"><b id="sLayer">1</b><span>CAMADA</span></div>
+      </div>
+      <div class="prog"><div id="pBar"></div><div id="pTxt">0/300</div></div>
+      <div id="rkStrip">🏆 aguardando presentes</div>
+      <div id="lastV">Último: —</div>
+      <div id="feed"></div>
+    </div>
+    <div id="banner"><div id="bTitle"></div><div id="bSub"></div></div>
+  </div>
+
+  <div id="hot"></div>
+  <button id="gear" aria-label="Painel de testes">⚙</button>
+
+  <div id="admin">
+    <div class="bar"><b>PAINEL DE TESTES</b><button class="b" id="aClose" style="min-height:34px;padding:0 14px">Fechar</button></div>
+    <h3>ADICIONAR BLOCOS</h3>
+    <div class="grid">
+      <button class="b" data-add="1">+1 bloco</button>
+      <button class="b" data-add="10">+10 blocos</button>
+      <button class="b" data-add="50">+50 blocos</button>
+    </div>
+    <h3>SIMULAR PRESENTES (via LIVE EVENTS)</h3>
+    <div class="row"><label>Nome do espectador de teste</label><input type="text" id="tUser" value="Teste" maxlength="24"></div>
+    <div class="grid">
+      <button class="b pink" data-gift="rose">🌹 Rosa</button>
+      <button class="b pink" data-gift="medium">🎁 Médio</button>
+      <button class="b gold" data-gift="special">⚡ Especial</button>
+      <button class="b red" data-gift="bomb_small">💣 Bomba 10</button>
+      <button class="b red" data-gift="bomb_strong">💣 Bomba 20</button>
+      <button class="b red" data-gift="bomb_rare">💣 Bomba 30</button>
+    </div>
+    <div class="grid" style="margin-top:6px">
+      <button class="b gold" data-gift="break_1">🔨 Quebra 1</button>
+      <button class="b gold" data-gift="break_2">🔨 Quebra 2</button>
+      <button class="b red" data-gift="break_all">☠ Quebra TOTAL</button>
+    </div>
+    <h3>CONTROLE</h3>
+    <div class="grid">
+      <button class="b green" id="aPause">Pausar</button>
+      <button class="b" id="aLive">🙈 Modo live</button>
+      <button class="b red" id="aReset">Reiniciar</button>
+    </div>
+    <div class="row"><label>Eventos de demonstração automáticos</label><input type="checkbox" id="cDemo"></div>
+    <div class="row"><label>Pedreiro constrói sem esperar o intervalo</label><input type="checkbox" id="cMason"></div>
+    <div class="row"><label>Modo economia (menos quadros e resolução; poupa bateria)</label><input type="checkbox" id="cEco"></div>
+    <div class="row"><label>Som</label><input type="checkbox" id="cSound"></div>
+    <div class="row"><label>Layout seguro para o TikTok (painel mais abaixo)</label><input type="checkbox" id="cTk"></div>
+    <h3>CONFIGURAÇÃO</h3>
+    <div id="cfgRows"></div>
+    <h3>RANKINGS</h3>
+    <div id="rk10"></div>
+    <h3>BACKUP DO PROGRESSO</h3>
+    <textarea id="bkText" placeholder="Toque em Gerar código, copie e guarde. Para restaurar, cole o código aqui e toque em Importar."></textarea>
+    <div class="grid" style="margin-top:6px"><button class="b" id="bkGen">Gerar código</button><button class="b green" id="bkImp">Importar</button><button class="b" id="bkClr">Limpar</button></div>
+    <div class="note" id="bkMsg"></div>
+    <h3>SONS PERSONALIZADOS</h3>
+    <div id="sndRows"></div>
+    <div class="note">Envie um arquivo de áudio curto (até 1,5 MB) para trocar o som padrão. Fica salvo neste navegador.</div>
+    <h3>SERVIDOR DE EVENTOS (PONTE TIKTOK)</h3>
+    <div class="row"><label>Endereço (ws:// ou wss://)</label><input type="text" id="brUrl" placeholder="wss://seu-servidor" style="width:170px"></div>
+    <div class="grid" style="grid-template-columns:1fr 1fr"><button class="b green" id="brOn">Conectar</button><button class="b" id="brOff">Desconectar</button></div>
+    <div class="note" id="brMsg">Desconectado.</div>
+    <h3>DESEMPENHO E ESTADO</h3>
+    <div class="note" id="stMsg"></div>
+    <div class="grid" style="grid-template-columns:1fr 1fr;margin-top:6px"><button class="b" id="aStress">Teste de estresse (60 s)</button><button class="b" id="aPerfReset">Zerar medidas</button></div>
+    <div class="note">Estresse: gera presentes e bombas falsos em ritmo alto por 1 minuto. Deixe o jogo rodando uns 15 minutos e veja se o celular esquenta, se os quadros por segundo caem e se o som continua.</div>
+    <div style="font-size:10.5px;opacity:.6;margin-top:10px;line-height:1.4">Modo live oculta o botão ⚙. Para reabrir este painel: toque 3 vezes rápido no canto inferior direito da tela.</div>
+  </div>
+
+  <div class="modal" id="confirm"><div class="box">
+    <p><b>Reiniciar a partida?</b><br>Todo o progresso, inclusive os blocos protegidos e o ranking, será apagado.</p>
+    <div class="grid"><button class="b" id="cNo">Cancelar</button><button class="b red" id="cYes">Apagar tudo</button></div>
+  </div></div>
+
+  <div class="modal open" id="start"><div class="box">
+    <h1>TORRE<br>INFINITA</h1>
+    <p>A parede cresce sozinha.<br>A cada 300 blocos, a camada fica protegida.</p>
+    <button class="b" id="startBtn">▶ INICIAR</button>
+    <small>iPhone: toque em Compartilhar → “Adicionar à Tela de Início” para abrir em tela cheia.<br>Toque no botão para liberar o som.</small>
+  </div></div>
+</div>
+
+<script>
+/*CORE-START*/
+/* =====================================================================
+   NÚCLEO DO JOGO (sem DOM) — regras, estado, salvamento e LIVE EVENTS.
+   Tudo aqui é testável em Node. A interface só escuta os eventos daqui.
+   ===================================================================== */
+var TorreCore = (function () {
+  'use strict';
+
+  var LAYER_SIZE = 300;      // blocos por camada
+  var ROW_BLOCKS = 6;        // blocos por fileira
+  var LAYER_ROWS = 50;       // fileiras por camada
+  var MAX_TOTAL = 10000000;  // trava de segurança
+  var MAX_EVENT_BLOCKS = 10000;
+  var MAX_COUNT = 100;       // quantidade máxima de presentes por evento
+  var MAX_PROCESSED = 500;   // ids de eventos lembrados (anti-duplicidade)
+  var MAX_RANK = 300;
+  var STORAGE_KEY = 'torre_infinita_v1';
+
+  /* ---------- Configuração (tudo ajustável no painel) ---------- */
+  var DEFAULT_CONFIG = {
+    masonDriven: true,       // true: o pedreiro dita o ritmo (1 bloco por passo, sem esperar o intervalo)
+    masonSpeed: 1.4,         // velocidade do pedreiro (1 = ritmo calmo; padrão ~1,5 blocos/s)
+    buildInterval: 5,        // segundos entre blocos (só no modo temporizado)
+    roseBlocks: 5,           // blocos por Rosa
+    mediumBlocks: 25,        // blocos por Presente médio
+    specialBlocks: 10,       // blocos extras do Presente especial
+    specialBoostSeconds: 30, // duração da construção acelerada
+    boostInterval: 0.5,      // segundos entre blocos durante a aceleração
+    bombSmall: 10,           // bomba comum
+    bombStrong: 20,          // bomba forte
+    bombRare: 30,            // bomba rara
+    likesPerBlock: 0,        // 0 = curtidas não constroem
+    breakCooldown: 60,       // segundos mínimos entre quebras de camada (quebras extras entram na fila)
+    breakWarn: 4,            // aviso (segundos) antes da QUEBRA TOTAL acontecer
+    ecoMode: false,          // modo economia: menos quadros e resolução menor
+    protectDelay: 10,        // segundos de espera com a camada completa, antes de a proteção fechar (0 = imediato)
+    breakOne: 1,             // presente quebra-barra pequeno: níveis quebrados
+    breakTwo: 2,             // presente quebra-barra médio: níveis quebrados
+    catchUpMinutes: 0,       // recupera blocos do tempo em segundo plano (0 = desligado)
+    volume: 70,              // 0..100
+    sound: true,
+    liveMode: false,
+    tiktokSafe: true,        // desloca o painel para fora das áreas cobertas pela interface do TikTok
+    bridgeUrl: '',           // ws:// ou wss:// do servidor de eventos
+    bridgeOn: false          // reconectar sozinho ao abrir
+  };
+  var CONFIG_LIMITS = {
+    masonSpeed: [0.3, 5, false], buildInterval: [0.2, 3600, false], roseBlocks: [1, 1000, true], mediumBlocks: [1, 1000, true],
+    specialBlocks: [0, 1000, true], specialBoostSeconds: [1, 300, false], boostInterval: [0.1, 60, false],
+    bombSmall: [1, 300, true], bombStrong: [1, 300, true], bombRare: [1, 300, true], likesPerBlock: [0, 100000, true],
+    catchUpMinutes: [0, 120, true], volume: [0, 100, true], protectDelay: [0, 60, false], breakCooldown: [0, 600, false], breakWarn: [0, 30, false], breakOne: [1, 50, true], breakTwo: [1, 50, true]
+  };
+
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+  function toInt(v, lo, hi, def) {
+    v = Math.floor(Number(v));
+    return isFinite(v) ? clamp(v, lo, hi) : def;
+  }
+  function sanitizeConfig(raw) {
+    var out = {}, k;
+    for (k in DEFAULT_CONFIG) out[k] = DEFAULT_CONFIG[k];
+    if (raw && typeof raw === 'object') {
+      for (k in CONFIG_LIMITS) {
+        var lim = CONFIG_LIMITS[k], v = Number(raw[k]);
+        if (raw[k] !== undefined && raw[k] !== null && raw[k] !== '' && isFinite(v)) {
+          v = clamp(v, lim[0], lim[1]);
+          out[k] = lim[2] ? Math.round(v) : Math.round(v * 100) / 100;
+        }
+      }
+      if (typeof raw.sound === 'boolean') out.sound = raw.sound;
+      if (typeof raw.liveMode === 'boolean') out.liveMode = raw.liveMode;
+      if (typeof raw.masonDriven === 'boolean') out.masonDriven = raw.masonDriven;
+      if (typeof raw.ecoMode === 'boolean') out.ecoMode = raw.ecoMode;
+      if (typeof raw.tiktokSafe === 'boolean') out.tiktokSafe = raw.tiktokSafe;
+      if (typeof raw.bridgeOn === 'boolean') out.bridgeOn = raw.bridgeOn;
+      if (typeof raw.bridgeUrl === 'string') out.bridgeUrl = /^wss?:\/\/[^\s<>"']{1,180}$/i.test(raw.bridgeUrl.trim()) ? raw.bridgeUrl.trim() : '';
+    }
+    return out;
+  }
+
+  function freshState() {
+    return { total: 0, layers: 0, built: 0, destroyed: 0, bombs: 0, rank: {}, last: null,
+             boostLeft: 0, likesAcc: 0, processed: [], config: sanitizeConfig(null), carry: 0, pending: false, pendingLeft: 0, day: '', rankDay: {}, ruin: {} };
+  }
+
+  /* Valida qualquer coisa lida do armazenamento. Garante as invariantes:
+     total >= 0, layers = floor(total/300), blocos protegidos nunca somem. */
+  function cleanRank(src) {
+    var out = {}, n = 0;
+    if (src && typeof src === 'object') {
+      for (var id in src) {
+        if (n++ >= MAX_RANK * 2) break;
+        var e = src[id];
+        if (e && typeof e === 'object') { var pts = toInt(e.pts, 0, 1e12, 0); if (pts > 0) out[String(id).slice(0, 64)] = { name: String(e.name || 'anônimo').slice(0, 24), pts: pts }; }
+      }
+    }
+    return out;
+  }
+  function cleanRuin(src) {
+    var out = {}, n = 0;
+    if (src && typeof src === 'object') {
+      for (var id in src) {
+        if (n++ >= MAX_RANK * 2) break;
+        var e = src[id];
+        if (e && typeof e === 'object') { var b = toInt(e.blocks, 0, 1e12, 0), l = toInt(e.layers, 0, 1e9, 0); if (b > 0 || l > 0) out[String(id).slice(0, 64)] = { name: String(e.name || 'anônimo').slice(0, 24), blocks: b, layers: l }; }
+      }
+    }
+    return out;
+  }
+  function sanitizeState(raw) {
+    var s = freshState();
+    if (!raw || typeof raw !== 'object') return s;
+    s.total = toInt(raw.total, 0, MAX_TOTAL, 0);
+    var layers = toInt(raw.layers, 0, Math.floor(MAX_TOTAL / LAYER_SIZE), 0);
+    if (s.total < layers * LAYER_SIZE) s.total = layers * LAYER_SIZE;          // proteção nunca se perde
+    if (s.total > (layers + 1) * LAYER_SIZE) layers = Math.ceil(s.total / LAYER_SIZE) - 1;
+    var delay0 = sanitizeConfig(raw.config).protectDelay;
+    if (s.total === (layers + 1) * LAYER_SIZE) {                                  // camada completa e ainda não protegida
+      if (delay0 <= 0) layers++;
+      else { s.pending = true; s.pendingLeft = clamp(Number(raw.pendingLeft) > 0 ? Number(raw.pendingLeft) : delay0, 0.1, 60); }
+    }
+    s.layers = layers;
+    s.carry = toInt(raw.carry, 0, 100000, 0);
+    s.day = String(raw.day || '').slice(0, 12); s.rankDay = cleanRank(raw.rankDay); s.ruin = cleanRuin(raw.ruin);
+    s.built = toInt(raw.built, 0, 1e12, s.total);
+    s.destroyed = toInt(raw.destroyed, 0, 1e12, 0);
+    s.bombs = toInt(raw.bombs, 0, 1e12, 0);
+    s.boostLeft = clamp(Number(raw.boostLeft) || 0, 0, 600);
+    s.likesAcc = toInt(raw.likesAcc, 0, 1e9, 0);
+    s.config = sanitizeConfig(raw.config);
+    if (raw.rank && typeof raw.rank === 'object') {
+      var n = 0;
+      for (var id in raw.rank) {
+        if (n++ >= MAX_RANK * 2) break;
+        var e = raw.rank[id];
+        if (e && typeof e === 'object') {
+          var pts = toInt(e.pts, 0, 1e12, 0);
+          if (pts > 0) s.rank[String(id).slice(0, 64)] = { name: String(e.name || 'anônimo').slice(0, 24), pts: pts };
+        }
+      }
+    }
+    if (Array.isArray(raw.processed)) {
+      s.processed = raw.processed.slice(-MAX_PROCESSED).map(function (x) { return String(x).slice(0, 96); });
+    }
+    if (raw.last && typeof raw.last === 'object') {
+      s.last = { name: String(raw.last.name || '').slice(0, 24), label: String(raw.last.label || '').slice(0, 60) };
+    }
+    return s;
+  }
+
+  /* ---------- Jogo ---------- */
+  function createGame(storage) {
+    var S = freshState();
+    var procSet = new Set();
+    var listeners = {};
+    var acc = 0, paused = false, saveTimer = null;
+    var breakQ = [], breakCool = 0;                          // fila e resfriamento das quebras (não são salvos)
+
+    function on(name, fn) { (listeners[name] = listeners[name] || []).push(fn); }
+    function emit(name, data) {
+      var l = listeners[name]; if (!l) return;
+      for (var i = 0; i < l.length; i++) { try { l[i](data); } catch (e) { if (typeof console !== 'undefined') console.error(e); } }
+    }
+
+    /* --- salvamento --- */
+    function serialize() {
+      var s = S;
+      return { v: 1, total: s.total, layers: s.layers, built: s.built, destroyed: s.destroyed, bombs: s.bombs,
+               rank: s.rank, last: s.last, boostLeft: s.boostLeft, likesAcc: s.likesAcc,
+               processed: s.processed.slice(-MAX_PROCESSED), config: s.config,
+               carry: s.carry, pendingLeft: s.pending ? s.pendingLeft : 0, day: s.day, rankDay: s.rankDay, ruin: s.ruin };
+    }
+    function save() {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+      if (!storage) return false;
+      try {
+        var json = JSON.stringify(serialize());
+        storage.setItem(STORAGE_KEY, json);
+        storage.setItem(STORAGE_KEY + '_bak', json);   // cópia de segurança
+        return true;
+      } catch (e) { return false; }
+    }
+    function markDirty(urgent) {
+      if (urgent) { save(); return; }
+      if (saveTimer) return;
+      saveTimer = setTimeout(save, 1500);
+      if (saveTimer && saveTimer.unref) saveTimer.unref();
+    }
+    function load() {
+      var raw = null, keys = [STORAGE_KEY, STORAGE_KEY + '_bak'];
+      for (var i = 0; i < keys.length && !raw; i++) {
+        try {
+          var txt = storage && storage.getItem(keys[i]);
+          if (txt) raw = JSON.parse(txt);
+        } catch (e) { raw = null; }
+      }
+      S = sanitizeState(raw);
+      procSet = new Set(S.processed);
+      acc = 0; settle();
+      return !!raw;
+    }
+
+    /* --- consultas --- */
+    function protectedBlocks() { return S.layers * LAYER_SIZE; }
+    function current() { return S.total - S.layers * LAYER_SIZE; }
+
+    /* --- ranking --- */
+    function dayKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+    function rollDay() { var k = dayKey(); if (S.day !== k) { S.day = k; S.rankDay = {}; } }
+    function bump(map, user, pts) {
+      var e = map[user.id];
+      if (!e) e = map[user.id] = { name: user.name, pts: 0 };
+      e.name = user.name; e.pts += pts;
+      var ids = Object.keys(map);
+      if (ids.length > MAX_RANK) {
+        ids.sort(function (a, b) { return map[a].pts - map[b].pts; });
+        for (var i = 0; i < ids.length - MAX_RANK; i++) delete map[ids[i]];
+      }
+    }
+    function credit(user, pts) {
+      if (!user || !user.id || pts <= 0) return;
+      rollDay(); bump(S.rank, user, pts); bump(S.rankDay, user, pts);
+    }
+    function topRank(n, scope) {
+      rollDay(); var src = scope === 'day' ? S.rankDay : S.rank;
+      return Object.keys(src).map(function (id) { return { id: id, name: src[id].name, pts: src[id].pts }; })
+        .sort(function (a, b) { return b.pts - a.pts; }).slice(0, n || 5);
+    }
+    function ruinAdd(user, blocks, layers) {
+      if (!user || !user.id) return;
+      var e = S.ruin[user.id] || (S.ruin[user.id] = { name: user.name, blocks: 0, layers: 0 });
+      e.name = user.name; e.blocks += blocks; e.layers += layers;
+      var ids = Object.keys(S.ruin);
+      if (ids.length > MAX_RANK) { ids.sort(function (a, b) { return S.ruin[a].blocks - S.ruin[b].blocks; }); for (var i = 0; i < ids.length - MAX_RANK; i++) delete S.ruin[ids[i]]; }
+    }
+    function topRuin(n) {
+      return Object.keys(S.ruin).map(function (id) { return { id: id, name: S.ruin[id].name, blocks: S.ruin[id].blocks, layers: S.ruin[id].layers }; })
+        .sort(function (a, b) { return b.blocks - a.blocks; }).slice(0, n || 5);
+    }
+    function touchViewer(user, label) {
+      if (!user) return;
+      S.last = { name: user.name, label: label || '' };
+      emit('viewer', { user: user, label: label || '' });
+      markDirty(false);
+    }
+
+    /* --- ações principais --- */
+    // Move blocos pendentes ("carry") para a torre até o limite da camada. Ao completar 300:
+    // com espera (protectDelay) a camada fica "pendente" e ainda pode ser derrubada; sem espera protege na hora.
+    function settle() {
+      var guard = 0;
+      while (guard++ < 5000) {
+        if (S.pending) return;
+        var cap = (S.layers + 1) * LAYER_SIZE;
+        if (S.carry > 0 && S.total < cap) { var mv = Math.min(S.carry, cap - S.total); S.total += mv; S.carry -= mv; continue; }
+        if (S.total >= cap) {
+          if (S.config.protectDelay <= 0) { S.layers++; emit('protect', { layer: S.layers }); markDirty(true); continue; }
+          S.pending = true; S.pendingLeft = S.config.protectDelay;
+          emit('pending', { active: true, layer: S.layers + 1, left: S.pendingLeft }); markDirty(true); return;
+        }
+        return;
+      }
+    }
+
+    function addBlocks(n, user, source) {
+      n = Math.floor(Number(n));
+      if (!isFinite(n) || n <= 0) return { added: 0, completed: [] };
+      n = Math.min(n, MAX_EVENT_BLOCKS, MAX_TOTAL - S.total - S.carry);
+      if (n <= 0) return { added: 0, completed: [] };
+      S.built += n; if (user) credit(user, n);
+      var before = S.layers;
+      S.carry = Math.min(S.carry + n, 100000);                                   // durante a espera, o excesso aguarda na fila
+      settle();
+      var completed = [];
+      for (var l = before + 1; l <= S.layers; l++) completed.push(l);
+      emit('blocks', { n: n, total: S.total, source: source || '', user: user || null, completed: completed });
+      markDirty(false);
+      return { added: n, completed: completed };
+    }
+
+    // Bomba: só destrói blocos da camada atual (vulneráveis). Nunca toca nos protegidos.
+    function bomb(n, user) {
+      n = Math.floor(Number(n));
+      if (!isFinite(n) || n <= 0) return { requested: 0, destroyed: 0 };
+      var cur = S.total - S.layers * LAYER_SIZE;
+      var d = Math.max(0, Math.min(n, cur));
+      S.bombs++;
+      if (d > 0) { S.total -= d; S.destroyed += d; if (user) ruinAdd(user, d, 0); }
+      if (S.total < S.layers * LAYER_SIZE) S.total = S.layers * LAYER_SIZE;  // cinto de segurança
+      if (S.pending && S.total < (S.layers + 1) * LAYER_SIZE) {                    // derrubou durante a espera: cancela a proteção
+        S.pending = false; S.pendingLeft = 0; emit('pending', { active: false, cancelled: true });
+      }
+      emit('bomb', { requested: n, destroyed: d, total: S.total, user: user || null });
+      markDirty(true);
+      settle();
+      return { requested: n, destroyed: d };
+    }
+
+    // Bloco automático colocado pelo pedreiro (respeita a pausa).
+    function autoBlock() { if (paused || S.pending) return false; addBlocks(1, null, 'auto'); return true; }
+
+    function boost(seconds) {
+      S.boostLeft = clamp(S.boostLeft + Math.max(0, Number(seconds) || 0), 0, 600);
+      emit('boost', { active: S.boostLeft > 0, left: S.boostLeft });
+      markDirty(false);
+    }
+
+    // Quebra-barra: derruba as N camadas protegidas mais altas (e tudo que está acima delas);
+    // n = 'all' derruba tudo e recomeça do zero.
+    function breakLayers(n, user) {
+      var all = (n === 'all');
+      var lv = all ? S.layers : Math.min(S.layers, toInt(n, 1, 1000, 1));
+      if (lv <= 0) { emit('break', { broken: 0, levels: 0, all: all, removed: 0, user: user || null }); return { broken: 0, removed: 0 }; }
+      var newLayers = S.layers - lv, removed = S.total - newLayers * LAYER_SIZE;
+      S.layers = newLayers; S.total = newLayers * LAYER_SIZE; S.destroyed += removed;
+      if (user) ruinAdd(user, removed, lv);
+      if (S.pending) { S.pending = false; S.pendingLeft = 0; emit('pending', { active: false, cancelled: true }); }
+      emit('break', { broken: lv, levels: lv, all: all, removed: removed, total: S.total, layers: S.layers, user: user || null });
+      markDirty(true);
+      settle();
+      return { broken: lv, removed: removed };
+    }
+
+    // Pedido de quebra: respeita o resfriamento (fica na fila, não se perde) e a QUEBRA TOTAL
+    // dá um aviso de breakWarn segundos antes de acontecer.
+    function pumpBreaks(dt) {
+      if (breakCool > 0) breakCool = Math.max(0, breakCool - dt);
+      while (breakQ.length && breakCool <= 0) {
+        var h = breakQ[0];
+        if (h.warnLeft > 0) { h.warnLeft -= dt; if (h.warnLeft > 0) return; }
+        breakQ.shift(); breakLayers(h.n, h.user); breakCool = S.config.breakCooldown;
+      }
+    }
+    function requestBreak(n, user) {
+      if (S.layers <= 0) return breakLayers(n, user);                              // nada protegido: avisa na hora
+      if (breakQ.length >= 5) { emit('breakRejected', { user: user || null }); return { queued: false }; }
+      var all = (n === 'all');
+      breakQ.push({ n: n, user: user || null, all: all, warnLeft: all ? S.config.breakWarn : 0 });
+      emit('breakQueued', { all: all, user: user || null, position: breakQ.length, wait: breakCool });
+      pumpBreaks(0);
+      return { queued: true };
+    }
+
+    var LABELS = { rose: '🌹 Rosa', medium: '🎁 Presente médio', special: '⚡ Presente especial',
+                   bomb_small: '💣 Bomba comum', bomb_strong: '💣 Bomba forte', bomb_rare: '💣 Bomba rara',
+                   break_1: '🔨 Quebra-barra', break_2: '🔨 Quebra-barra dupla', break_all: '☠ QUEBRA TOTAL' };
+    function applyAction(action, count, user) {
+      count = toInt(count, 1, MAX_COUNT, 1);
+      var c = S.config, res = null;
+      if (!LABELS[action]) return null;
+      touchViewer(user, LABELS[action] + (count > 1 ? ' ×' + count : ''));
+      switch (action) {
+        case 'rose': res = addBlocks(c.roseBlocks * count, user, 'rose'); break;
+        case 'medium': res = addBlocks(c.mediumBlocks * count, user, 'medium'); break;
+        case 'special':
+          boost(c.specialBoostSeconds * count);
+          if (c.specialBlocks > 0) addBlocks(c.specialBlocks * count, user, 'special');
+          res = { boost: true }; break;
+        case 'bomb_small': res = bomb(c.bombSmall * count, user); break;
+        case 'bomb_strong': res = bomb(c.bombStrong * count, user); break;
+        case 'bomb_rare': res = bomb(c.bombRare * count, user); break;
+        case 'break_1': res = requestBreak(c.breakOne * count, user); break;
+        case 'break_2': res = requestBreak(c.breakTwo * count, user); break;
+        case 'break_all': res = requestBreak('all', user); break;
+      }
+      return res;
+    }
+
+    /* --- construção automática (chamada a cada quadro com dt em segundos) --- */
+    function tick(dt) {
+      if (paused) return;
+      dt = clamp(Number(dt) || 0, 0, 1);
+      pumpBreaks(dt);
+      if (S.pending) {                                                               // contagem regressiva da proteção
+        S.pendingLeft -= dt;
+        if (S.pendingLeft <= 0) { S.pending = false; S.pendingLeft = 0; S.layers++; emit('protect', { layer: S.layers }); markDirty(true); settle(); }
+      }
+      var boosting = S.boostLeft > 0;
+      if (boosting) {
+        S.boostLeft = Math.max(0, S.boostLeft - dt);
+        if (S.boostLeft === 0) emit('boost', { active: false, left: 0 });
+      }
+      if (S.config.masonDriven) { acc = 0; return; }              // no modo pedreiro, quem adiciona os blocos é ele (autoBlock)
+      var interval = boosting ? Math.min(S.config.boostInterval, S.config.buildInterval) : S.config.buildInterval;
+      acc += dt;
+      var n = 0;
+      while (acc >= interval && n < 200) { acc -= interval; addBlocks(1, null, 'auto'); n++; }
+      if (n >= 200) acc = 0;
+    }
+
+    // Recupera blocos do tempo em que a página ficou em segundo plano (limitado pela configuração).
+    function catchUp(seconds) {
+      if (paused) return 0;
+      var max = S.config.catchUpMinutes * 60;
+      seconds = Math.min(Math.max(0, Number(seconds) || 0), max);
+      if (seconds <= 0) return 0;
+      var rate = S.config.masonDriven ? 1.1 * S.config.masonSpeed : 1 / S.config.buildInterval;
+      var n = Math.min(Math.floor(seconds * rate), 2000);
+      if (n > 0) addBlocks(n, null, 'catchup');
+      return n;
+    }
+
+    // Backup: texto JSON do progresso (sem a lista de ids de eventos).
+    function exportData() { var d = serialize(); delete d.processed; return JSON.stringify(d); }
+    function importData(text) {
+      var raw;
+      try { raw = JSON.parse(text); } catch (e) { return false; }
+      if (!raw || typeof raw !== 'object' || !isFinite(Number(raw.total))) return false;
+      S = sanitizeState(raw); procSet = new Set(S.processed); acc = 0;
+      save(); emit('imported', {}); emit('config', S.config);
+      return true;
+    }
+
+    function setConfig(patch) {
+      var merged = {}, k;
+      for (k in S.config) merged[k] = S.config[k];
+      for (k in patch) merged[k] = patch[k];
+      S.config = sanitizeConfig(merged);
+      emit('config', S.config);
+      markDirty(true);
+      return S.config;
+    }
+
+    function reset() {
+      var cfg = S.config;
+      S = freshState(); S.config = cfg; procSet = new Set(); acc = 0; breakQ = []; breakCool = 0;
+      emit('reset', {});
+      save();
+    }
+
+    /* --- anti-duplicidade de eventos --- */
+    function wasProcessed(id) { return procSet.has(id); }
+    function markProcessed(id) {
+      procSet.add(id); S.processed.push(id);
+      if (S.processed.length > MAX_PROCESSED * 2) {
+        S.processed = S.processed.slice(-MAX_PROCESSED);
+        procSet = new Set(S.processed);
+      }
+    }
+
+    return {
+      on: on, tick: tick, load: load, save: save, reset: reset, catchUp: catchUp, exportData: exportData, importData: importData,
+      addBlocks: addBlocks, autoBlock: autoBlock, bomb: bomb, breakLayers: breakLayers, requestBreak: requestBreak, topRuin: topRuin, boost: boost, applyAction: applyAction,
+      setConfig: setConfig, topRank: topRank, touchViewer: touchViewer,
+      wasProcessed: wasProcessed, markProcessed: markProcessed, serialize: serialize,
+      setPaused: function (p) { paused = !!p; }, isPaused: function () { return paused; },
+      addLikes: function (n, user) {
+        n = toInt(n, 0, 1e6, 0); var lpb = S.config.likesPerBlock;
+        if (!lpb || n <= 0) return null;
+        S.likesAcc += n; var b = Math.floor(S.likesAcc / lpb); S.likesAcc -= b * lpb;
+        return b > 0 ? addBlocks(b, user, 'likes') : null;
+      },
+      get total() { return S.total; }, get layers() { return S.layers; },
+      get protectedBlocks() { return protectedBlocks(); }, get current() { return current(); },
+      get remaining() { return LAYER_SIZE - current(); }, get layerNumber() { return S.layers + 1; },
+      get boostLeft() { return S.boostLeft; }, get pending() { return S.pending; }, get pendingLeft() { return S.pendingLeft; }, get carry() { return S.carry; },
+      get breakWarnLeft() { return breakQ.length && breakQ[0].warnLeft > 0 && breakCool <= 0 ? breakQ[0].warnLeft : 0; },
+      get breakWarnUser() { return breakQ.length ? breakQ[0].user : null; },
+      get breakQueueLen() { return breakQ.length; }, get breakCoolLeft() { return breakCool; },
+      get nextIn() {
+        if (S.config.masonDriven) return 0;
+        var iv = S.boostLeft > 0 ? Math.min(S.config.boostInterval, S.config.buildInterval) : S.config.buildInterval;
+        return Math.max(0, iv - acc);
+      }, get config() { return S.config; },
+      get last() { return S.last; }, get stats() { return { built: S.built, destroyed: S.destroyed, bombs: S.bombs }; }
+    };
+  }
+
+  /* =====================================================================
+     LIVE EVENTS — camada independente que recebe eventos da live e os
+     transforma em ações no jogo.
+
+     Formato de evento aceito por emit():
+       { id:'único', type:'gift'|'comment'|'like',
+         user:{ id, name }, giftId, giftName, count, text, likeCount }
+
+     COMO LIGAR O TIKTOK DEPOIS: crie um "adapter" com start(emit)/stop()
+     que leia os eventos do seu servidor (ex.: um WebSocket próprio) e chame
+     emit(evento). Ele deve usar um método compatível com as regras do TikTok.
+     NADA aqui simula uma conexão real: só há o adapter de DEMONSTRAÇÃO.
+     ===================================================================== */
+  // Mapa presente → ação. Edite com os nomes/ids reais dos presentes da sua live.
+  var DEFAULT_GIFT_MAP = {
+    rose: 'rose', rosa: 'rose',
+    medium: 'medium', special: 'special',
+    bomb_small: 'bomb_small', bomb_strong: 'bomb_strong', bomb_rare: 'bomb_rare',
+    break_1: 'break_1', break_2: 'break_2', break_all: 'break_all'
+    // exemplo: '5655': 'medium', 'nome do presente': 'special'
+  };
+
+  function createLiveEvents(game, opts) {
+    var map = {}, k;
+    for (k in DEFAULT_GIFT_MAP) map[k] = DEFAULT_GIFT_MAP[k];
+    if (opts && opts.giftMap) for (k in opts.giftMap) map[String(k).toLowerCase()] = opts.giftMap[k];
+    var adapters = {};
+
+    function normalize(raw) {
+      if (!raw || typeof raw !== 'object') return null;
+      var type = String(raw.type || '').toLowerCase();
+      if (type !== 'gift' && type !== 'comment' && type !== 'like') return null;
+      var u = raw.user || {};
+      var name = String(u.name || u.nickname || 'anônimo').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24) || 'anônimo';
+      return {
+        id: raw.id !== undefined && raw.id !== null && raw.id !== '' ? String(raw.id).slice(0, 96) : null,
+        type: type,
+        user: { id: String(u.id || u.userId || name).slice(0, 64), name: name },
+        giftId: raw.giftId !== undefined && raw.giftId !== null ? String(raw.giftId) : null,
+        giftName: raw.giftName ? String(raw.giftName) : null,
+        count: toInt(raw.count, 1, MAX_COUNT, 1),
+        text: String(raw.text || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 80),
+        likeCount: toInt(raw.likeCount !== undefined ? raw.likeCount : raw.count, 1, 100000, 1)
+      };
+    }
+    function resolveAction(ev) {
+      var keys = [ev.giftId, ev.giftName && ev.giftName.toLowerCase()];
+      for (var i = 0; i < keys.length; i++) if (keys[i] && map[keys[i]]) return map[keys[i]];
+      return null;
+    }
+
+    function emit(raw) {
+      var ev = normalize(raw);
+      if (!ev) return { ok: false, reason: 'evento inválido' };
+      if (ev.type === 'gift') {
+        if (!ev.id) return { ok: false, reason: 'presente sem id' };          // sem id não dá para evitar duplicidade
+        if (game.wasProcessed(ev.id)) return { ok: false, reason: 'duplicado' };
+        game.markProcessed(ev.id);
+        var action = resolveAction(ev);
+        if (!action) { game.touchViewer(ev.user, '🎁 presente'); return { ok: true, ignored: true }; }
+        return { ok: true, result: game.applyAction(action, ev.count, ev.user) };
+      }
+      if (ev.type === 'comment') {
+        if (ev.id) { if (game.wasProcessed(ev.id)) return { ok: false, reason: 'duplicado' }; game.markProcessed(ev.id); }
+        game.touchViewer(ev.user, '💬 ' + ev.text);
+        return { ok: true };
+      }
+      // like
+      if (ev.id) { if (game.wasProcessed(ev.id)) return { ok: false, reason: 'duplicado' }; game.markProcessed(ev.id); }
+      game.addLikes(ev.likeCount, ev.user);
+      return { ok: true };
+    }
+
+    return {
+      emit: emit, normalize: normalize,
+      registerAdapter: function (name, a) { adapters[name] = a; },
+      start: function (name) { if (adapters[name]) adapters[name].start(emit); },
+      stop: function (name) { if (adapters[name]) adapters[name].stop(); },
+      giftMap: map
+    };
+  }
+
+  /* Adapter de DEMONSTRAÇÃO: gera eventos falsos de tempos em tempos. */
+  function createDemoAdapter(intervalMs) {
+    var timer = null, n = 0;
+    var names = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gabi', 'Hugo', 'Iara', 'João', 'Kaká', 'Lia'];
+    var pool = ['rose', 'rose', 'rose', 'rose', 'rose', 'medium', 'medium', 'special', 'bomb_small', 'bomb_small',
+                'bomb_strong', 'bomb_rare', 'comment', 'comment', 'like'];
+    return {
+      start: function (emit) {
+        if (timer) return;
+        timer = setInterval(function () {
+          var nm = names[Math.floor(Math.random() * names.length)];
+          var kind = pool[Math.floor(Math.random() * pool.length)];
+          var id = 'demo-' + Date.now() + '-' + (++n);
+          var user = { id: 'demo-' + nm.toLowerCase(), name: nm };
+          if (kind === 'comment') emit({ id: id, type: 'comment', user: user, text: 'Bora, torre! 🔥' });
+          else if (kind === 'like') emit({ id: id, type: 'like', user: user, likeCount: 10 });
+          else emit({ id: id, type: 'gift', user: user, giftName: kind, count: 1 + Math.floor(Math.random() * 3) });
+        }, intervalMs || 6000);
+      },
+      stop: function () { if (timer) { clearInterval(timer); timer = null; } },
+      get running() { return !!timer; }
+    };
+  }
+
+  return { LAYER_SIZE: LAYER_SIZE, ROW_BLOCKS: ROW_BLOCKS, LAYER_ROWS: LAYER_ROWS, DEFAULT_CONFIG: DEFAULT_CONFIG,
+           CONFIG_LIMITS: CONFIG_LIMITS, STORAGE_KEY: STORAGE_KEY, sanitizeConfig: sanitizeConfig,
+           sanitizeState: sanitizeState, createGame: createGame, createLiveEvents: createLiveEvents,
+           createDemoAdapter: createDemoAdapter };
+})();
+/*CORE-END*/
+</script>
+
+<script>
+/* =====================================================================
+   INTERFACE: renderização em Canvas 2D, câmera, efeitos, som, painel.
+   Otimizações para iPhone: sprites de tijolo pré-renderizados, só os
+   tijolos visíveis são desenhados, DPR limitado a 2, 30 fps em animação
+   e 12 fps em repouso, sem sombras/blur (shadowBlur) no canvas.
+   ===================================================================== */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
+  var LS = TorreCore.LAYER_SIZE, RB = TorreCore.ROW_BLOCKS, LR = TorreCore.LAYER_ROWS;
+
+  /* ---------- Armazenamento (com reserva em memória) ---------- */
+  var storage = null, storageOk = true;
+  try { storage = window.localStorage; storage.setItem('__t', '1'); storage.removeItem('__t'); }
+  catch (e) { storageOk = false; var mem = {}; storage = { getItem: function (k) { return k in mem ? mem[k] : null; }, setItem: function (k, v) { mem[k] = String(v); } }; }
+
+  var game = TorreCore.createGame(storage);
+  game.load();
+  var live = TorreCore.createLiveEvents(game);
+  var demo = TorreCore.createDemoAdapter(6000);
+  live.registerAdapter('demo', demo);
+  var started = false;
+
+  /* ---------- Geometria ---------- */
+  var W = 0, H = 0, dpr = 1, BW = 40, BH = 18, HALF = 20, GROUND = 50, groundLine = 0;
+  var wallX = 0, wallW = 0, frameW = 0, frameLX = 0, frameRX = 0, TILE = 0;
+  var sprites = [], frameTile = null, skyGrad = null, clouds = [];
+
+  function mulberry(seed) {
+    return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  function mk(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * dpr)); c.height = Math.max(1, Math.round(h * dpr));
+    var g = c.getContext('2d'); g.scale(dpr, dpr); return { c: c, g: g }; }
+
+  // Tijolos: 8 variações de cor/textura, cada uma com junta de argamassa, brilho, sombra e granulado.
+  function buildSprites() {
+    sprites = [];
+    for (var v = 0; v < 8; v++) {
+      var o = mk(BW, BH), g = o.g, R = mulberry(991 + v * 131);
+      g.fillStyle = '#b4a595'; g.fillRect(0, 0, BW, BH);                 // argamassa
+      var hue = 7 + R() * 9, sat = 50 + R() * 16, lit = 35 + R() * 10;
+      var bx = 0, by = 1, bw = BW - 1, bh = BH - 1;                     // junta de 1px (direita e topo)
+      var gr = g.createLinearGradient(0, by, 0, by + bh);
+      gr.addColorStop(0, 'hsl(' + hue + ',' + sat + '%,' + (lit + 7) + '%)');
+      gr.addColorStop(1, 'hsl(' + hue + ',' + sat + '%,' + (lit - 7) + '%)');
+      g.fillStyle = gr; g.fillRect(bx, by, bw, bh);
+      var n = Math.round(BW * BH / 9);
+      for (var i = 0; i < n; i++) {                                      // granulado
+        var dark = R() < .55;
+        g.fillStyle = dark ? 'rgba(40,10,5,' + (0.08 + R() * .18) + ')' : 'rgba(255,200,170,' + (0.06 + R() * .14) + ')';
+        g.fillRect(bx + R() * bw, by + R() * bh, 0.7 + R() * 1.2, 0.7 + R() * 0.9);
+      }
+      g.fillStyle = 'rgba(255,205,175,.38)'; g.fillRect(bx, by, bw, 1);  // brilho superior
+      g.fillStyle = 'rgba(255,205,175,.15)'; g.fillRect(bx, by, 1, bh);
+      g.fillStyle = 'rgba(30,5,0,.38)'; g.fillRect(bx, by + bh - 1.5, bw, 1.5); // sombra inferior
+      g.fillStyle = 'rgba(30,5,0,.2)'; g.fillRect(bx + bw - 1, by, 1, bh);
+      sprites.push(o.c);
+    }
+  }
+
+  // Estrutura metálica: um "tijolo" repetível (treliça com cruzetas e rebites).
+  function buildFrameTile() {
+    var o = mk(frameW, TILE), g = o.g, w = frameW, h = TILE;
+    var gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, '#6c7885'); gr.addColorStop(.35, '#b9c3cc'); gr.addColorStop(.7, '#8d99a5'); gr.addColorStop(1, '#5b6773');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    var rail = Math.max(3, Math.round(w * .2));
+    g.fillStyle = '#4a5560'; g.fillRect(0, 0, rail, h); g.fillRect(w - rail, 0, rail, h);
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(1, 0, 1, h); g.fillRect(w - rail + 1, 0, 1, h);
+    g.fillStyle = '#34404b'; g.fillRect(w * .5 - 7, 0, 14, 0);
+    g.lineWidth = 2.4; g.strokeStyle = '#3f4a55';
+    g.beginPath(); g.moveTo(rail, 0); g.lineTo(w - rail, h / 2); g.moveTo(w - rail, 0); g.lineTo(rail, h / 2);
+    g.moveTo(rail, h / 2); g.lineTo(w - rail, h); g.moveTo(w - rail, h / 2); g.lineTo(rail, h); g.stroke();
+    g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.3)';
+    g.beginPath(); g.moveTo(rail, 1.5); g.lineTo(w - rail, h / 2 + 1.5); g.moveTo(w - rail, h / 2 + 1.5); g.lineTo(rail, h + 1.5); g.stroke();
+    [0, h / 2].forEach(function (y) {
+      g.fillStyle = '#4f5b67'; g.fillRect(0, y, w, 5);
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, y, w, 1);
+      g.fillStyle = '#c9d2da';
+      g.beginPath(); g.arc(rail * .5 + 1, y + 2.5, 1, 0, 6.3); g.arc(w - rail * .5, y + 2.5, 1, 0, 6.3); g.fill();
+    });
+    g.strokeStyle = 'rgba(20,28,36,.6)'; g.lineWidth = 1; g.strokeRect(.5, 0, w - 1, h);
+    frameTile = o.c;
+  }
+
+  function buildSky() {
+    skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0, '#58b0ea'); skyGrad.addColorStop(.55, '#9dd5f5'); skyGrad.addColorStop(1, '#dcf2fc');
+    var R = mulberry(77); clouds = [];
+    for (var i = 0; i < 6; i++) clouds.push({ x: R() * W, y: R() * (H + 160), s: .6 + R() * .9, v: 3 + R() * 7, p: .08 + R() * .14 });
+  }
+
+  function layout() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var w = Math.min(vw, Math.floor(vh * 9 / 16));                      // 9:16, preenchendo o iPhone
+    stage.style.width = w + 'px'; stage.style.height = vh + 'px'; stage.style.marginLeft = (-w / 2) + 'px';
+    W = w; H = vh; dpr = Math.min(window.devicePixelRatio || 1, game.config.ecoMode ? 1.5 : 2);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    BW = Math.floor(W * 0.86 / 8.1); BW -= BW % 2; BW = Math.max(16, BW);
+    HALF = BW / 2; BH = Math.round(BW * 0.46);
+    GROUND = Math.max(40, Math.round(H * 0.065)); groundLine = H - GROUND;
+    wallW = BW * 6 + HALF;                                              // 6 blocos + deslocamento das fileiras alternadas
+    frameW = Math.round(BW * 0.8);
+    var gap = 2, totalW = wallW + 2 * frameW + 2 * gap;
+    frameLX = Math.round((W - totalW) / 2); wallX = frameLX + frameW + gap; frameRX = wallX + wallW + gap;
+    TILE = BH * 8;
+    buildSprites(); buildFrameTile(); buildSky();
+  }
+
+  /* ---------- Estado visual ---------- */
+  var drawCount = game.total, settled = game.total, drops = [], DROP_MS = 380, spawnBudget = 0;
+  var camY = 0, camTarget = 0, lastLand = null;
+  var particles = [], shake = null, flash = null, pfx = null;
+
+  function topWorld() { return Math.ceil(drawCount / RB) * BH; }
+  function computeCam() { return Math.max(0, topWorld() - (groundLine) * 0.60); }
+  camY = camTarget = computeCam();
+
+  /* ---------- Partículas ---------- */
+  function spawn(p) { if (particles.length < (game.config.ecoMode ? 110 : 220)) particles.push(p); }
+  function dust(i) {
+    if (game.config.ecoMode) return;
+    var r = (i / RB) | 0, c = i - r * RB, x = wallX + c * BW + ((r & 1) ? HALF : 0) + BW / 2, y = r * BH;
+    for (var k = 0; k < 3; k++) spawn({ x: x + (Math.random() - .5) * BW, y: y + 2, vx: (Math.random() - .5) * 40, vy: 8 + Math.random() * 18, g: 0, life: 0, max: .5, sz: 2 + Math.random() * 2, col: 'rgba(235,225,215,' });
+  }
+  function debrisFor(from, to) {                                         // tijolos destruídos → pedaços + fogo
+    var start = Math.max(from, to - 40);
+    for (var i = start; i < to; i++) {
+      var r = (i / RB) | 0, c = i - r * RB, x = wallX + c * BW + ((r & 1) ? HALF : 0) + BW / 2, y = r * BH + BH / 2;
+      for (var k = 0; k < 3; k++) spawn({ x: x, y: y, vx: (Math.random() - .5) * 190, vy: 30 + Math.random() * 150, g: 520, life: 0, max: .9 + Math.random() * .5, sz: 2 + Math.random() * 3.5, col: 'hsla(' + (8 + Math.random() * 10) + ',55%,40%,' });
+      if (Math.random() < .5) spawn({ x: x, y: y, vx: (Math.random() - .5) * 90, vy: 20 + Math.random() * 90, g: -30, life: 0, max: .5, sz: 4 + Math.random() * 5, col: 'rgba(255,' + (120 + Math.random() * 90 | 0) + ',40,' });
+    }
+  }
+  function updateParticles(dt) {
+    for (var i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i]; p.life += dt;
+      if (p.life >= p.max) { particles[i] = particles[particles.length - 1]; particles.pop(); continue; }
+      p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+  }
+  function drawParticles() {
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i], a = 1 - p.life / p.max;
+      ctx.fillStyle = p.col + a.toFixed(2) + ')';
+      ctx.fillRect(p.x - p.sz / 2, groundLine - p.y + camI, p.sz, p.sz);
+    }
+  }
+
+  /* ---------- Som (WebAudio sintetizado + sons personalizados; liberado no primeiro toque) ---------- */
+  var SND_SLOTS = [['place', 'Colocar tijolo'], ['protect', 'Camada protegida'], ['bomb', 'Bomba'], ['boost', 'Aceleração']];
+  // Sons personalizados ficam no IndexedDB (arquivos grandes não cabem no localStorage).
+  var SndDB = {
+    open: function (cb) {
+      try { var r = indexedDB.open('torre_snd', 1); r.onupgradeneeded = function () { r.result.createObjectStore('s'); };
+        r.onsuccess = function () { cb(r.result); }; r.onerror = function () { cb(null); }; } catch (e) { cb(null); }
+    },
+    get: function (k, cb) { this.open(function (db) { if (!db) return cb(null);
+      try { var q = db.transaction('s').objectStore('s').get(k); q.onsuccess = function () { cb(q.result || null); }; q.onerror = function () { cb(null); }; } catch (e) { cb(null); } }); },
+    put: function (k, v, cb) { this.open(function (db) { if (!db) return cb(false);
+      try { var t = db.transaction('s', 'readwrite'); t.objectStore('s').put(v, k); t.oncomplete = function () { cb(true); }; t.onerror = function () { cb(false); }; } catch (e) { cb(false); } }); },
+    del: function (k, cb) { this.open(function (db) { if (!db) return cb && cb(false);
+      try { var t = db.transaction('s', 'readwrite'); t.objectStore('s').delete(k); t.oncomplete = function () { cb && cb(true); }; } catch (e) { cb && cb(false); } }); }
+  };
+  var Snd = {
+    ctx: null, master: null, last: {}, buf: {},
+    unlock: function () {
+      try {
+        if (!this.ctx) { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+          this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination); this.loadCustom(); }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.setVol();
+      } catch (e) {}
+    },
+    setVol: function () { if (this.master) this.master.gain.value = (game.config.volume / 100) * 0.9; },
+    loadCustom: function () {
+      SND_SLOTS.forEach(function (sl) { SndDB.get(sl[0], function (ab) { if (ab) Snd.decode(sl[0], ab); }); });
+    },
+    decode: function (slot, ab) {
+      try { this.ctx.decodeAudioData(ab.slice(0), function (b) { Snd.buf[slot] = b; refreshSndRows(); }, function () {}); } catch (e) {}
+    },
+    play: function (slot) {
+      var b = this.buf[slot]; if (!b || !this.ctx) return false;
+      try { var s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.master); s.start(); return true; } catch (e) { return false; }
+    },
+    ok: function (k, gap) { if (!game.config.sound || !this.ctx) return false; var n = performance.now(); if (this.last[k] && n - this.last[k] < gap) return false; this.last[k] = n; return true; },
+    tone: function (f, t0, d, type, vol, to) {
+      try { var c = this.ctx, t = c.currentTime + t0, o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+        o.connect(g); g.connect(this.master); o.start(t); o.stop(t + d + .02); } catch (e) {}
+    },
+    noise: function (d, freq, type, vol, t0) {
+      try { var c = this.ctx, len = Math.max(1, c.sampleRate * d | 0), b = c.createBuffer(1, len, c.sampleRate), data = b.getChannelData(0);
+        for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+        var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+        s.buffer = b; f.type = type; f.frequency.value = freq; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(this.master); s.start(c.currentTime + (t0 || 0)); } catch (e) {}
+    },
+    place: function () {                                    // "tijolada": raspar da colher + batida
+      if (!this.ok('place', 110)) return; if (this.play('place')) return;
+      this.noise(0.06, 2600, 'highpass', 0.22); this.tone(150, 0.01, 0.1, 'triangle', 0.3, 55);
+    },
+    chime: function () {
+      if (!this.ok('chime', 300)) return; if (this.play('protect')) return;
+      [523, 659, 784, 1047, 1319].forEach(function (f, i) { Snd.tone(f, i * .11, .5, 'sine', .22); });
+    },
+    boom: function () {
+      if (!this.ok('boom', 200)) return; if (this.play('bomb')) return;
+      this.noise(0.5, 700, 'lowpass', 0.7); this.tone(90, 0, .4, 'sine', .5, 35);
+    },
+    zap: function () {
+      if (!this.ok('zap', 300)) return; if (this.play('boost')) return;
+      this.tone(400, 0, .25, 'sawtooth', .12, 1200); this.tone(800, .1, .25, 'square', .08, 1600);
+    },
+    test: function (slot) { this.unlock(); var f = { place: 'place', protect: 'chime', bomb: 'boom', boost: 'zap' }[slot]; this.last = {}; if (f) this[f](); }
+  };
+  Snd.thunk = Snd.place;
+  function refreshSndRows() { SND_SLOTS.forEach(function (sl) { var el = $('snd_' + sl[0]); if (el) el.textContent = Snd.buf[sl[0]] ? '✓ personalizado' : 'padrão'; }); }
+
+  /* ---------- HUD ---------- */
+  var cache = {};
+  function setText(id, v) { if (cache[id] !== v) { cache[id] = v; $(id).textContent = v; } }
+  function fmt(n) { return n.toLocaleString('pt-BR'); }
+  var rankDirty = true;
+  function updateRank() {
+    var list = game.topRank(3, 'day');
+    setText('rkStrip', list.length ? '🏆 hoje: ' + list.map(function (r, i) { return (i + 1) + '. ' + r.name + ' ' + fmt(r.pts); }).join('  ·  ') : '🏆 aguardando presentes');
+    var l = game.last; setText('lastV', l ? 'Último: ' + l.name + ' · ' + l.label : 'Último: —');
+  }
+  function updateHud() {
+    var cur = game.current;
+    setText('sTotal', fmt(game.total)); setText('sProt', fmt(game.protectedBlocks)); setText('sLayer', String(game.layerNumber));
+    setText('pTxt', game.pending ? 'CAMADA COMPLETA · aguardando a barra de ferro' : cur + '/' + LS + ' · faltam ' + (LS - cur) + ' para proteger');
+    var pct = (cur / LS * 100).toFixed(1) + '%'; if (cache.pct !== pct) { cache.pct = pct; $('pBar').style.width = pct; }
+    var bl = Math.ceil(game.boostLeft), txt, fast = false;
+    var wl2 = Math.ceil(game.breakWarnLeft);
+    if (wl2 <= 0) lastWarn = 0;
+    if (wl2 > 0) { txt = '☠ QUEBRA TOTAL EM ' + wl2 + 's'; fast = true; if (wl2 !== lastWarn) { lastWarn = wl2; Snd.zap(); } }
+    else if (game.breakQueueLen > 0 && game.breakCoolLeft > 0) { txt = '🔨 quebra em ' + Math.ceil(game.breakCoolLeft) + 's'; fast = true; }
+    else if (game.pending) { txt = '🛡 PROTEÇÃO EM ' + Math.ceil(game.pendingLeft) + 's'; fast = true; }
+    else if (game.isPaused()) txt = 'PAUSADO';
+    else if (bl > 0) { txt = '⚡ ACELERADO ' + Math.floor(bl / 60) + ':' + ('0' + (bl % 60)).slice(-2); fast = true; }
+    else if (game.config.masonDriven) txt = '🧱 construindo…';
+    else txt = '⏱ próximo bloco em ' + Math.max(1, Math.ceil(game.nextIn)) + 's';
+    setText('tSpd', txt); if (cache.fast !== fast) { cache.fast = fast; $('tSpd').className = fast ? 'fast' : ''; }
+    if (rankDirty) { rankDirty = false; updateRank(); }
+  }
+  function feed(text) {
+    var f = $('feed'), d = document.createElement('div'); d.textContent = text; f.appendChild(d);
+    while (f.children.length > 3) f.removeChild(f.firstChild);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 4300);
+  }
+  var bannerT = null;
+  function banner(title, sub, cls, ms) {
+    var b = $('banner'); $('bTitle').textContent = title; $('bSub').textContent = sub || '';
+    b.className = ''; void b.offsetWidth; b.className = (cls || '') + ' show';
+    clearTimeout(bannerT); bannerT = setTimeout(function () { b.className = ''; }, ms || 2700);
+  }
+
+  /* ---------- Eventos do jogo ---------- */
+  game.on('viewer', function (v) { rankDirty = true; feed(v.user.name + ': ' + v.label); });
+  var lastMile = Math.floor(game.total / 1000);                         // marcos de 1.000 blocos
+  game.on('blocks', function (e) {
+    if (e.user) rankDirty = true;
+    var m = Math.floor(e.total / 1000);
+    if (m > lastMile) { lastMile = m; banner('🏗 ' + fmt(m * 1000) + ' BLOCOS!', 'a torre não para de crescer', '', 2400); }
+  });
+  game.on('protect', function (e) {
+    slam = { t0: performance.now(), top: e.layer * LR * BH };
+    pfx = { t0: performance.now(), layer: e.layer }; flash = { t0: performance.now(), dur: 700, col: '120,200,255', a: .35 };
+    banner('CAMADA PROTEGIDA!', 'Camada ' + e.layer + ' · ' + fmt(game.protectedBlocks) + ' blocos blindados', '', 3000);
+    Snd.chime(); rankDirty = true; M.cheer = 2.4;
+  });
+  game.on('bomb', function (e) {
+    if (e.destroyed > 0) {
+      var from = drawCount, to = game.total;
+      if (from > to) {
+        debrisFor(to, from); drawCount = to;
+        drops = drops.filter(function (d) { return d.i < to; });
+        if (settled > to) { settled = to; drops = []; }
+      }
+      shake = { t0: performance.now(), dur: 520, amp: 7 }; flash = { t0: performance.now(), dur: 450, col: '255,90,50', a: .3 };
+      banner('💥 BOMBA! −' + e.destroyed, (e.user ? e.user.name + ' · ' : '') + (e.destroyed < e.requested ? 'limitada aos blocos da camada atual' : 'blocos destruídos'), 'bad', 2200);
+      Snd.boom(); M.cheer = 1.1;
+    } else {
+      banner('🛡 BLOQUEADA', 'blocos protegidos não podem ser destruídos', 'safe', 2000); Snd.zap();
+    }
+  });
+  game.on('pending', function (e) {
+    if (e.active) { feed('⏳ Camada completa! Proteção em ' + Math.ceil(e.left) + 's'); Snd.zap(); }
+    else if (e.cancelled) feed('⏳ Proteção cancelada: a camada perdeu blocos');
+  });
+  game.on('break', function (e) {
+    if (!e.broken) { banner('🛡 SEM PROTEÇÃO', 'não há camadas protegidas para quebrar', 'safe', 2000); Snd.zap(); return; }
+    var from = drawCount, to = game.total, i;
+    if (from > to) {
+      debrisFor(to, from); drawCount = to; drops = drops.filter(function (d) { return d.i < to; });
+      if (settled > to) { settled = to; drops = []; }
+    }
+    for (i = 0; i < 90; i++) spawn({ x: wallX + Math.random() * wallW, y: camY + Math.random() * groundLine, vx: (Math.random() - .5) * 200, vy: Math.random() * 120, g: 520,
+      life: 0, max: 1 + Math.random() * .8, sz: 2 + Math.random() * 4, col: 'hsla(' + (8 + Math.random() * 10) + ',55%,40%,' });
+    var now = performance.now(); pfx = null; slam = null;
+    shake = { t0: now, dur: 900, amp: 12 }; flash = { t0: now, dur: 800, col: '255,255,255', a: .5 };
+    banner(e.all ? '💥 TORRE DESTRUÍDA!' : '💥 BARRA QUEBRADA!', (e.user ? 'por ' + e.user.name + ' · ' : '') + (e.all ? 'recomeçando do zero' : '−' + e.levels + (e.levels > 1 ? ' camadas' : ' camada')), 'bad', 3200);
+    Snd.boom(); M.cheer = 1.6; rankDirty = true; lastMile = Math.floor(game.total / 1000);
+  });
+  game.on('breakQueued', function (e) {
+    var nm = e.user ? e.user.name : 'alguém';
+    feed(e.wait > 0 ? '🔨 ' + nm + ': quebra na fila (resfriamento ' + Math.ceil(e.wait) + 's)' : (e.all ? '☠ ' + nm + ' acionou a QUEBRA TOTAL!' : '🔨 ' + nm + ' acionou uma quebra'));
+  });
+  game.on('breakRejected', function () { feed('🔨 Fila de quebras cheia'); });
+  game.on('boost', function (e) { if (e.active) { feed('⚡ Construção acelerada!'); Snd.zap(); } });
+  game.on('reset', function () {
+    drawCount = settled = 0; drops = []; particles = []; camY = camTarget = 0; pfx = null; shake = null; flash = null; rankDirty = true; lastMile = 0; resetMason();
+  });
+  game.on('imported', function () {
+    drawCount = settled = game.total; drops = []; particles = []; pfx = null; rankDirty = true; lastMile = Math.floor(game.total / 1000);
+    camTarget = camY = computeCam(); resetMason();
+  });
+  var lastEco = !!game.config.ecoMode;
+  game.on('config', function () {
+    renderCfg(); $('cSound').checked = game.config.sound; applyLiveMode();
+    var eco = !!game.config.ecoMode;
+    if (eco !== lastEco) { lastEco = eco; layout(); camTarget = camY = computeCam(); resetMason(); }
+  });
+
+  /* ---------- Desenho ---------- */
+  var camI = 0;
+  function gy(wy) { return groundLine - wy + camI; }
+
+  // Céu muda com a altura: dia → entardecer → noite → amanhecer (um ciclo a cada SKY_LAYERS camadas).
+  var SKY_LAYERS = 8;
+  var DAY = ['#58b0ea', '#9dd5f5', '#dcf2fc'], DUSK = ['#3b4a8f', '#d9776a', '#ffd29a'], NIGHT = ['#050a1c', '#101d45', '#2a3a70'], DAWN = ['#4a6fb0', '#e9a8a0', '#ffe6c0'];
+  var SKY_KEYS = [[0, DAY, 0], [0.28, DAY, 0], [0.45, DUSK, 0.35], [0.6, NIGHT, 1], [0.82, NIGHT, 1], [0.92, DAWN, 0.3], [1, DAY, 0]];
+  function rgbOf(c) { return [parseInt(c.substr(1, 2), 16), parseInt(c.substr(3, 2), 16), parseInt(c.substr(5, 2), 16)]; }
+  function mixC(a, b, t) { var x = rgbOf(a), y = rgbOf(b); return 'rgb(' + Math.round(x[0] + (y[0] - x[0]) * t) + ',' + Math.round(x[1] + (y[1] - x[1]) * t) + ',' + Math.round(x[2] + (y[2] - x[2]) * t) + ')'; }
+  function skyAt(p) {
+    for (var i = 1; i < SKY_KEYS.length; i++) {
+      if (p <= SKY_KEYS[i][0]) { var a = SKY_KEYS[i - 1], b = SKY_KEYS[i], t = (p - a[0]) / ((b[0] - a[0]) || 1);
+        return { c: [mixC(a[1][0], b[1][0], t), mixC(a[1][1], b[1][1], t), mixC(a[1][2], b[1][2], t)], night: a[2] + (b[2] - a[2]) * t }; }
+    }
+    return { c: DAY, night: 0 };
+  }
+  var stars = (function () { var R = mulberry(4242), a = []; for (var i = 0; i < 50; i++) a.push({ x: R(), y: R() * 0.85, s: 1 + R() * 1.5 }); return a; })();
+  function drawSky(now) {
+    var sk = skyAt(((game.layers + game.current / LS) / SKY_LAYERS) % 1);
+    var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, sk.c[0]); g.addColorStop(.55, sk.c[1]); g.addColorStop(1, sk.c[2]);
+    ctx.fillStyle = g; ctx.fillRect(-30, -30, W + 60, H + 60);
+    if (sk.night > 0.08) {
+      for (var q = 0; q < stars.length; q++) {
+        var st = stars[q]; ctx.fillStyle = 'rgba(255,255,240,' + (sk.night * (0.45 + 0.4 * Math.sin(now / 700 + q))).toFixed(2) + ')';
+        ctx.fillRect(st.x * W, st.y * H, st.s, st.s);
+      }
+    }
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.75 * (1 - 0.8 * sk.night)).toFixed(2) + ')';
+    for (var i = 0; i < clouds.length; i++) {
+      var c = clouds[i], x = ((c.x + now * 0.001 * c.v) % (W + 200)) - 100, y = ((c.y + camI * c.p) % (H + 160)) - 80, s = c.s * 22;
+      ctx.beginPath(); ctx.ellipse(x, y, s * 1.8, s * .7, 0, 0, 6.3); ctx.ellipse(x - s, y + s * .15, s * 1.1, s * .55, 0, 0, 6.3);
+      ctx.ellipse(x + s, y + s * .2, s * 1.2, s * .5, 0, 0, 6.3); ctx.fill();
+    }
+  }
+  function drawGround() {
+    var y = gy(0); if (y >= H) return;
+    ctx.fillStyle = '#6b4a35'; ctx.fillRect(-30, y, W + 60, H - y + 30);
+    ctx.fillStyle = '#4f9a3c'; ctx.fillRect(-30, y, W + 60, 7);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(-30, y + 7, W + 60, 3);
+    ctx.fillStyle = '#9a9a9a'; ctx.fillRect(frameLX - 4, y, frameW * 2 + wallW + 12, 9);       // laje de concreto
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(frameLX - 4, y, frameW * 2 + wallW + 12, 1);
+  }
+  // Desenha um tijolo; nas pontas da fileira também desenha o MEIO tijolo de acabamento
+  // (esquerda nas fileiras ímpares, direita nas pares), para a parede de 6,5 ficar sem vãos.
+  // Os meios tijolos são só visuais: não entram na contagem dos 300 blocos da camada.
+  function drawBrick(i, r, c, dy) {
+    var spr = sprites[(Math.imul(i, 2654435761) >>> 16) & 7], y = groundLine - (r + 1) * BH + camI + dy, sw = spr.width, sh = spr.height;
+    ctx.drawImage(spr, wallX + c * BW + ((r & 1) ? HALF : 0), y, BW, BH);
+    var fil = sprites[((Math.imul(i, 2654435761) >>> 16) + 3) & 7];
+    if ((r & 1) && c === 0) ctx.drawImage(fil, fil.width / 2, 0, fil.width / 2, sh, wallX, y, HALF, BH);
+    else if (!(r & 1) && c === RB - 1) ctx.drawImage(fil, 0, 0, fil.width / 2, sh, wallX + RB * BW, y, HALF, BH);
+  }
+  function drawWall(now) {
+    var rows = Math.ceil(drawCount / RB), tw = rows * BH;
+    if (rows > 0) {                                                       // fundo escuro enxerga-se nas pontas alternadas
+      var y0 = Math.max(-10, gy(tw)), y1 = Math.min(H + 10, gy(0));
+      if (y1 > y0) { ctx.fillStyle = '#4a2f27'; ctx.fillRect(wallX, y0, wallW, y1 - y0); }
+    }
+    var rowMin = Math.max(0, Math.floor(camI / BH) - 1), rowMax = Math.floor((camI + groundLine) / BH) + 1;
+    var iMin = rowMin * RB, iMax = Math.min(settled, (rowMax + 1) * RB);
+    for (var i = iMin; i < iMax; i++) {
+      var r = (i / RB) | 0, c = i - r * RB;
+      drawBrick(i, r, c, 0);
+    }
+    // tijolos em queda (animação de colocação)
+    for (var k = 0; k < drops.length; k++) {
+      var d = drops[k], p = Math.min(1, (now - d.t0) / DROP_MS); if (p < 0) continue;
+      var rr = (d.i / RB) | 0, cc = d.i - rr * RB, e = p * p;
+      ctx.globalAlpha = Math.min(1, p * 5);
+      drawBrick(d.i, rr, cc, -(1 - e) * BH * 7);
+    }
+    ctx.globalAlpha = 1;
+    if (lastLand && now - lastLand.t < 220) {                              // brilho do impacto
+      var li = lastLand.i, lr = (li / RB) | 0, lc = li - lr * RB;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.4 * (1 - (now - lastLand.t) / 220)).toFixed(2) + ')';
+      ctx.fillRect(wallX + lc * BW + ((lr & 1) ? HALF : 0), groundLine - (lr + 1) * BH + camI, BW, BH);
+    }
+    if (rows > 0) {                                                        // sombras laterais discretas
+      var ya = Math.max(-10, gy(tw)), yb = Math.min(H + 10, gy(0));
+      if (yb > ya) {
+        var g1 = ctx.createLinearGradient(wallX, 0, wallX + 9, 0); g1.addColorStop(0, 'rgba(0,0,0,.35)'); g1.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g1; ctx.fillRect(wallX, ya, 9, yb - ya);
+        var g2 = ctx.createLinearGradient(wallX + wallW - 9, 0, wallX + wallW, 0); g2.addColorStop(0, 'rgba(0,0,0,0)'); g2.addColorStop(1, 'rgba(0,0,0,.35)');
+        ctx.fillStyle = g2; ctx.fillRect(wallX + wallW - 9, ya, 9, yb - ya);
+      }
+    }
+  }
+  function drawFrames() {
+    var kMin = Math.max(0, Math.floor(camI / TILE)), kMax = Math.ceil((groundLine + camI) / TILE);
+    for (var k = kMin; k <= kMax; k++) {
+      var y = Math.round(gy((k + 1) * TILE));
+      ctx.drawImage(frameTile, frameLX, y, frameW, TILE); ctx.drawImage(frameTile, frameRX, y, frameW, TILE);
+    }
+  }
+  // Camadas protegidas: vidro azul + bordas luminosas + brilho que corre pela camada.
+  function drawProtected(now) {
+    var n = game.layers; if (!n) return;
+    var LH = LR * BH, kMin = Math.max(0, Math.floor(camI / LH) - 1), kMax = Math.min(n - 1, Math.floor((camI + groundLine) / LH) + 1);
+    for (var L = kMin; L <= kMax; L++) {
+      var yTop = gy((L + 1) * LH), yBot = gy(L * LH);
+      if (yBot < 0 || yTop > H) continue;
+      var boostA = pfx && pfx.layer === L + 1 ? Math.max(0, 1 - (now - pfx.t0) / 2600) : 0;
+      ctx.fillStyle = 'rgba(70,170,255,' + (0.15 + boostA * 0.3).toFixed(2) + ')'; ctx.fillRect(wallX - 1, yTop, wallW + 2, yBot - yTop);
+      var ph = ((now / 2600) + L * .37) % 1, bandY = yTop + (yBot - yTop) * ph;                    // brilho diagonal lento
+      var bg = ctx.createLinearGradient(0, bandY - 40, 0, bandY + 40); bg.addColorStop(0, 'rgba(180,235,255,0)'); bg.addColorStop(.5, 'rgba(180,235,255,.20)'); bg.addColorStop(1, 'rgba(180,235,255,0)');
+      ctx.fillStyle = bg; ctx.fillRect(wallX - 1, Math.max(yTop, bandY - 40), wallW + 2, Math.min(yBot, bandY + 40) - Math.max(yTop, bandY - 40));
+      [yTop, yBot].forEach(function (yy) {                                                         // bordas (sem shadowBlur: custo baixo)
+        ctx.fillStyle = 'rgba(79,195,255,.18)'; ctx.fillRect(wallX - 3, yy - 3, wallW + 6, 6);
+        ctx.fillStyle = 'rgba(79,195,255,.45)'; ctx.fillRect(wallX - 2, yy - 1.5, wallW + 4, 3);
+        ctx.fillStyle = 'rgba(210,245,255,.95)'; ctx.fillRect(wallX - 1, yy - .5, wallW + 2, 1.5);
+      });
+      ctx.fillStyle = 'rgba(79,195,255,.5)'; ctx.fillRect(wallX - 2, yTop, 2, yBot - yTop); ctx.fillRect(wallX + wallW, yTop, 2, yBot - yTop);
+      if (yTop > 30 && yTop < H - 20) {                                                             // etiqueta da camada
+        ctx.font = '800 9px -apple-system,sans-serif'; ctx.textAlign = 'center';
+        var label = '🛡 CAMADA ' + (L + 1) + ' PROTEGIDA', tw2 = ctx.measureText(label).width + 12;
+        ctx.fillStyle = 'rgba(8,40,90,.8)'; ctx.fillRect(wallX + wallW / 2 - tw2 / 2, yTop + 5, tw2, 14);
+        ctx.fillStyle = '#bfeaff'; ctx.fillText(label, wallX + wallW / 2, yTop + 15);
+      }
+    }
+    if (pfx) {                                                                                       // efeito ao ativar a proteção
+      var t = now - pfx.t0;
+      if (t > 2600) pfx = null;
+      else {
+        var lb = (pfx.layer - 1) * LH, p = Math.min(1, t / 1500), by = gy(lb + p * LH);
+        var gg = ctx.createLinearGradient(0, by - 50, 0, by + 50);
+        gg.addColorStop(0, 'rgba(120,210,255,0)'); gg.addColorStop(.5, 'rgba(220,250,255,.8)'); gg.addColorStop(1, 'rgba(120,210,255,0)');
+        ctx.fillStyle = gg; ctx.fillRect(wallX - 6, by - 50, wallW + 12, 100);
+        if (t < 1500) for (var s = 0; s < 2; s++) spawn({ x: wallX + (s ? wallW : 0), y: lb + p * LH, vx: (s ? 1 : -1) * (20 + Math.random() * 40), vy: Math.random() * 40, g: 0, life: 0, max: .6, sz: 2 + Math.random() * 2, col: 'rgba(150,225,255,' });
+      }
+    }
+  }
+
+  /* ---------- Pedreiro ----------
+     Ele anda SOBRE a fileira em construção (da esquerda para a direita) e assenta um tijolo
+     no vão à frente dos pés, um após o outro, sem esperar nenhum relógio: o bloco só passa
+     a existir quando ele o coloca. Ao fim da fileira (6 tijolos) vai até a pilha, recarrega
+     o cesto nas costas e volta ao início da fileira seguinte. Lotes grandes (presentes):
+     ele comemora, os tijolos "chovem" e, quando restam poucos, ele volta a trabalhar. */
+  var M = { x: 0, y: 0, ledge: 0, face: 1, st: 'fetch', t: 0, stack: RB, ph: 0, cheer: 0, moving: false, busy: false, placed: false, topRow: -1 };
+  function palX() { return wallX + wallW + BW * 0.45; }
+  function rowOf(n) { return Math.floor(n / RB); }
+  function standX(r, c) { return wallX + c * BW + ((r & 1) ? HALF : 0) - BW * 0.05; }    // à esquerda do vão a preencher
+  function floorFor() { var r = rowOf(drawCount), c = drawCount - r * RB; return (c >= 1 ? r + 1 : r) * BH; }
+  function resetMason() {
+    M.x = palX(); M.y = floorFor(); M.ledge = rowOf(drawCount) * BH; M.st = 'fetch'; M.stack = RB; M.cheer = 0; M.t = 0;
+    M.face = 1; M.placed = false; M.moving = false; M.topRow = -1;
+  }
+  function stepTo(tx, sp, dt) {
+    var d = tx - M.x;
+    if (Math.abs(d) < 1.5) return true;
+    var st = Math.min(Math.abs(d), sp * dt); M.x += (d > 0 ? 1 : -1) * st; M.face = d > 0 ? 1 : -1;
+    M.ph += st / (BW * 0.5) * Math.PI; M.moving = true; return false;
+  }
+  function placeBrick() {
+    if (drawCount >= game.total || drops.length) return false;
+    var i = drawCount; drawCount++; settled++; lastLand = { i: i, t: performance.now() }; dust(i); Snd.place(); return true;
+  }
+  function updateMason(dt) {
+    var gap = game.total - drawCount, r = rowOf(drawCount), c = drawCount - r * RB;
+    var want = gap >= 1 || (started && game.config.masonDriven && !game.isPaused() && !game.pending);     // há tijolo para assentar?
+    var floorY = (c >= 1 ? r + 1 : r) * BH;
+    M.y += (floorY - M.y) * (1 - Math.exp(-dt * (floorY < M.y ? 14 : 9)));
+    M.ledge += (r * BH - M.ledge) * (1 - Math.exp(-dt * 8));
+    M.moving = false; M.busy = false;
+    if (M.cheer > 0) { M.cheer -= dt; M.st = 'cheer'; M.busy = true; return; }
+    if (gap > 4 || drops.length) { M.st = 'cheer'; M.busy = true; return; }
+    if (M.st === 'cheer') M.st = M.stack > 0 ? 'lay' : 'fetch';
+    var spd = Math.max(0.3, game.config.masonSpeed) * (game.boostLeft > 0 ? 2.2 : 1) * (1 + Math.min(3, gap * 0.35));
+    var walk = BW * 4.5 * spd;
+    if (c === 0 && M.topRow !== r && M.st === 'lay') { M.topRow = r; if (M.stack < RB) M.st = 'fetch'; }   // completa o cesto a cada fileira
+    if (M.st === 'fetch') {
+      if (stepTo(palX(), walk, dt)) { M.st = 'load'; M.t = 0.35 / spd; M.face = 1; }
+    } else if (M.st === 'load') {
+      M.busy = true; M.t -= dt; if (M.t <= 0) { M.stack = RB; M.st = 'lay'; }
+    } else if (M.st === 'lay') {
+      if (M.stack <= 0) M.st = 'fetch';
+      else if (stepTo(standX(r, c), want ? walk : walk * 0.4, dt) && want) { M.st = 'place'; M.t = 0; M.placed = false; M.face = 1; }
+    } else if (M.st === 'place') {
+      M.busy = true; M.face = 1; M.t += dt * 2.4 * spd;
+      if (!M.placed && M.t >= 0.5) {
+        M.placed = true;
+        if (game.total - drawCount < 1) game.autoBlock();                                   // o bloco passa a existir quando ele assenta
+        if (placeBrick()) M.stack--;
+      }
+      if (M.t >= 0.75) M.st = 'lay';
+    } else M.st = 'fetch';
+    if (M.moving) M.busy = true;
+  }
+  function drawMason(now) {
+    var u = BH * 0.62, fy = groundLine - M.y + camI, ly = groundLine - M.ledge + camI, px = palX();
+    // plataformas nas duas estruturas metálicas + pilha de tijolos
+    ctx.fillStyle = '#6d7a86'; ctx.fillRect(wallX + wallW - BW * 0.6, ly, BW * 1.55, 4); ctx.fillRect(wallX - BW * 0.95, ly, BW * 1.1, 4);
+    ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(wallX + wallW - BW * 0.6, ly, BW * 1.55, 1); ctx.fillRect(wallX - BW * 0.95, ly, BW * 1.1, 1);
+    ctx.fillStyle = '#8a6a3f'; ctx.fillRect(px - BW * 0.5, ly - 3, BW, 3);
+    for (var k = 0; k < 3; k++) ctx.drawImage(sprites[k + 1], px - BW * 0.4 + (k === 1 ? 3 : 0), ly - 3 - (k + 1) * BH * 0.62, BW * 0.8, BH * 0.62);
+    // boneco
+    ctx.save(); ctx.translate(Math.round(M.x), Math.round(fy)); ctx.scale(M.face, 1);
+    var st = M.st, sw = M.moving ? Math.sin(M.ph) : 0;
+    var bob = M.moving ? Math.abs(Math.sin(M.ph)) * u * 0.14 : (st === 'cheer' ? Math.abs(Math.sin(now / 130)) * u * 0.55 : Math.sin(now / 600) * u * 0.03);
+    ctx.translate(0, -bob); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2c4a7c'; ctx.lineWidth = u * 0.62;                                    // pernas (calça jeans)
+    ctx.beginPath(); ctx.moveTo(-0.38 * u, -1.55 * u); ctx.lineTo(-0.38 * u + sw * 0.7 * u, -0.2 * u);
+    ctx.moveTo(0.38 * u, -1.55 * u); ctx.lineTo(0.38 * u - sw * 0.7 * u, -0.2 * u); ctx.stroke();
+    ctx.fillStyle = '#4a3320';                                                                // botas
+    ctx.fillRect(-0.38 * u + sw * 0.7 * u - 0.4 * u, -0.38 * u, u, 0.4 * u); ctx.fillRect(0.38 * u - sw * 0.7 * u - 0.4 * u, -0.38 * u, u, 0.4 * u);
+    ctx.fillStyle = '#e6e0d2'; ctx.fillRect(-0.95 * u, -3.15 * u, 1.9 * u, 1.7 * u);          // camisa
+    ctx.fillStyle = '#ff7a00'; ctx.fillRect(-0.78 * u, -3.15 * u, 1.56 * u, 1.7 * u);         // colete laranja
+    ctx.fillStyle = '#eef6f8'; ctx.fillRect(-0.78 * u, -2.62 * u, 1.56 * u, 0.17 * u); ctx.fillRect(-0.78 * u, -2.05 * u, 1.56 * u, 0.17 * u);  // faixas refletivas
+    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(-0.95 * u, -1.62 * u, 1.9 * u, 0.2 * u);          // cinto
+    var nb = Math.min(M.stack, RB);                                                           // cesto de tijolos nas costas
+    if (nb > 0) { ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-1.75 * u, -2.2 * u, 0.95 * u, 0.12 * u);
+      for (var q = 0; q < nb; q++) { ctx.fillStyle = q % 2 ? '#b5472e' : '#a33d27'; ctx.fillRect(-1.7 * u, -2.2 * u - (q + 1) * 0.26 * u, 0.85 * u, 0.23 * u); } }
+    var hasBrick = M.stack > 0 && st !== 'cheer' && !(st === 'place' && M.placed);
+    var h1, h2, p, rch = BW * 0.55 / u;
+    if (st === 'cheer') { var a = Math.sin(now / 130) * 0.3 * u; h1 = [0.95 * u, -4.5 * u + a]; h2 = [-0.95 * u, -4.5 * u - a]; }
+    else if (st === 'place') { p = Math.min(1, M.t / 0.5); h1 = [(1.2 + (rch - 1.2) * p) * u, (-2.1 + 1.2 * p) * u]; h2 = [(0.9 + (rch - 1.4) * p) * u, (-2.0 + 1.1 * p) * u]; }
+    else if (hasBrick) { h1 = [1.2 * u, -2.1 * u]; h2 = [0.85 * u, -2.0 * u]; }
+    else { h1 = [0.3 * u + sw * 0.6 * u, -1.6 * u]; h2 = [-0.3 * u - sw * 0.6 * u, -1.6 * u]; }
+    [h2, h1].forEach(function (h) {
+      ctx.strokeStyle = '#e6e0d2'; ctx.lineWidth = u * 0.5; ctx.beginPath(); ctx.moveTo(0, -2.9 * u); ctx.lineTo(h[0], h[1]); ctx.stroke();
+      ctx.fillStyle = '#c9a45a'; ctx.beginPath(); ctx.arc(h[0], h[1], u * 0.27, 0, 6.3); ctx.fill();   // luvas
+    });
+    if (hasBrick) ctx.drawImage(sprites[0], h1[0] - BW * 0.22, h1[1] - BH * 0.36, BW * 0.6, BH * 0.6);   // tijolo na mão
+    ctx.fillStyle = '#e8b98e'; ctx.beginPath(); ctx.arc(0.08 * u, -3.85 * u, 0.82 * u, 0, 6.3); ctx.fill();    // rosto
+    ctx.fillStyle = '#2a1a10'; ctx.beginPath(); ctx.arc(0.5 * u, -3.68 * u, 0.1 * u, 0, 6.3); ctx.fill(); ctx.fillRect(0.3 * u, -3.32 * u, 0.55 * u, 0.12 * u);
+    ctx.fillStyle = '#ffcc00'; ctx.beginPath(); ctx.arc(0.05 * u, -4.0 * u, 0.98 * u, Math.PI, 0); ctx.fill();  // capacete
+    ctx.fillRect(-0.93 * u, -4.04 * u, 2.45 * u, 0.18 * u);
+    ctx.restore();
+  }
+
+  // Barra de ferro: fica pairando sobre a camada completa durante a espera e "desce" ao proteger.
+  var slam = null;
+  function drawBar(y, alpha) {
+    var x = wallX - BW * 0.35, w = wallW + BW * 0.7, h = Math.max(8, Math.round(BH * 0.6));
+    ctx.globalAlpha = alpha;
+    var g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#d5dde4'); g.addColorStop(.5, '#8d99a5'); g.addColorStop(1, '#55606b');
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,200,0,.95)';
+    for (var sx = x + 4; sx < x + w - 8; sx += 16) ctx.fillRect(sx, y + h * 0.3, 7, h * 0.4);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x, y + h - 2, w, 2);
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x, y, w, 1);
+    ctx.globalAlpha = 1;
+  }
+  var lastWarn = 0;
+  function drawPending(now) {
+    var wlv = game.breakWarnLeft;
+    if (wlv > 0) {                                                                 // alerta vermelho: QUEBRA TOTAL a caminho
+      ctx.fillStyle = 'rgba(255,30,20,' + (0.10 + 0.08 * Math.sin(now / 110)).toFixed(3) + ')'; ctx.fillRect(-30, -30, W + 60, H + 60);
+      ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.8)';
+      ctx.font = '900 26px -apple-system,sans-serif'; ctx.strokeText('☠ QUEBRA TOTAL', W / 2, H * 0.76); ctx.fillStyle = '#ff5a3c'; ctx.fillText('☠ QUEBRA TOTAL', W / 2, H * 0.76);
+      ctx.font = '900 64px -apple-system,sans-serif'; ctx.strokeText(String(Math.ceil(wlv)), W / 2, H * 0.76 + 64); ctx.fillStyle = '#fff'; ctx.fillText(String(Math.ceil(wlv)), W / 2, H * 0.76 + 64);
+      var wu = game.breakWarnUser;
+      if (wu) { ctx.font = '800 15px -apple-system,sans-serif'; ctx.lineWidth = 3; ctx.strokeText('por ' + wu.name, W / 2, H * 0.76 + 90); ctx.fillStyle = '#ffd166'; ctx.fillText('por ' + wu.name, W / 2, H * 0.76 + 90); }
+    }
+    if (game.pending && drawCount >= game.total && !drops.length) {
+      var yTop = gy(Math.ceil(drawCount / RB) * BH), y = yTop - BH * 1.2 + Math.sin(now / 250) * 2;
+      drawBar(y, 1);
+      ctx.font = '900 ' + Math.round(BH * 1.6) + 'px -apple-system,sans-serif'; ctx.textAlign = 'center';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText(String(Math.ceil(game.pendingLeft)), wallX + wallW / 2, y - 6);
+      ctx.fillStyle = '#ffd166'; ctx.fillText(String(Math.ceil(game.pendingLeft)), wallX + wallW / 2, y - 6);
+    }
+    if (slam) {
+      var p = (now - slam.t0) / 450;
+      if (p >= 1) slam = null; else drawBar(gy(slam.top) - BH * 1.2 * (1 - p * p), 1 - p * 0.7);
+    }
+  }
+
+  /* ---------- Laço principal ---------- */
+  var last = performance.now(), lastDraw = 0, lastPhase = 0;
+  var perf = { n: 0, t0: performance.now(), fps: 0, slow: 0, maxMs: 0, start: Date.now() };
+  function frame(t) {
+    requestAnimationFrame(frame);
+    var animating = drops.length || particles.length || pfx || shake || flash || Math.abs(camTarget - camY) > .4 || drawCount < game.total || game.boostLeft > 0 || M.busy || game.pending || slam || game.breakWarnLeft > 0;
+    var eco = game.config.ecoMode, minGap = animating ? 1000 / (eco ? 20 : 30) : 1000 / (eco ? 6 : 12);
+    if (t - last < minGap - 2) return;
+    var dt = Math.min((t - last) / 1000, 1); last = t;
+    perf.n++; if (animating && dt > 0.1) perf.slow++; if (dt * 1000 > perf.maxMs) perf.maxMs = dt * 1000;
+    if (t - perf.t0 >= 1000) { perf.fps = Math.round(perf.n * 1000 / (t - perf.t0)); perf.n = 0; perf.t0 = t; }
+    var now = t;
+
+    if (started) game.tick(dt);                                         // construção automática
+    // lotes grandes (presentes): tijolos "chovem" do céu; os últimos 3 ficam para o pedreiro colocar
+    var gap = game.total - drawCount;
+    if (gap > 4) {
+      spawnBudget += dt * Math.max(8, gap * 2.5);
+      while (spawnBudget >= 1 && game.total - drawCount > 3) { drops.push({ i: drawCount, t0: now }); drawCount++; spawnBudget--; }
+    } else spawnBudget = 0;
+    if (drawCount > game.total) { debrisFor(game.total, drawCount); drawCount = game.total; drops = drops.filter(function (d) { return d.i < drawCount; }); settled = Math.min(settled, drawCount); }
+    while (drops.length && now - drops[0].t0 >= DROP_MS) { var d = drops.shift(); settled++; lastLand = { i: d.i, t: now }; if (particles.length < 120) dust(d.i); Snd.thunk(); }
+
+    updateMason(dt);
+    // câmera suave: mantém o topo da parede visível
+    camTarget = computeCam(); camY += (camTarget - camY) * (1 - Math.exp(-dt * 2.4)); if (Math.abs(camTarget - camY) < .2) camY = camTarget;
+    camI = Math.round(camY);
+    updateParticles(dt);
+
+    var sx = 0, sy = 0;
+    if (shake) { var k = (now - shake.t0) / shake.dur; if (k >= 1) shake = null; else { var a = shake.amp * (1 - k); sx = (Math.random() - .5) * 2 * a; sy = (Math.random() - .5) * 2 * a; } }
+    ctx.setTransform(dpr, 0, 0, dpr, sx * dpr, sy * dpr);
+    drawSky(now); drawGround(); drawWall(now); drawProtected(now); drawFrames(); drawPending(now); drawMason(now); drawParticles();
+    if (flash) { var fk = (now - flash.t0) / flash.dur; if (fk >= 1) flash = null; else { ctx.fillStyle = 'rgba(' + flash.col + ',' + (flash.a * (1 - fk)).toFixed(3) + ')'; ctx.fillRect(-30, -30, W + 60, H + 60); } }
+    updateHud();
+  }
+
+  /* ---------- Painel de testes ---------- */
+  var CFG_FIELDS = [
+    ['masonSpeed', 'Velocidade do pedreiro (1 = normal)', 0.1], ['buildInterval', 'Intervalo no modo temporizado (s)', 0.1], ['roseBlocks', 'Blocos por Rosa', 1], ['mediumBlocks', 'Blocos por Presente médio', 1],
+    ['specialBlocks', 'Blocos do Presente especial', 1], ['specialBoostSeconds', 'Aceleração: duração (s)', 1], ['boostInterval', 'Aceleração: intervalo (s)', 0.1],
+    ['bombSmall', 'Bomba comum (blocos)', 1], ['bombStrong', 'Bomba forte (blocos)', 1], ['bombRare', 'Bomba rara (blocos)', 1],
+    ['likesPerBlock', 'Curtidas por bloco (0 = desligado)', 1],
+    ['protectDelay', 'Espera antes de proteger (s)', 1], ['breakCooldown', 'Resfriamento entre quebras (s)', 1], ['breakWarn', 'Aviso antes da QUEBRA TOTAL (s)', 1], ['breakOne', 'Quebra-barra pequeno (níveis)', 1], ['breakTwo', 'Quebra-barra médio (níveis)', 1],
+    ['catchUpMinutes', 'Recuperar tempo em segundo plano (min; 0 = desligado)', 1], ['volume', 'Volume (0 a 100)', 5]
+  ];
+  function renderCfg() {
+    var box = $('cfgRows'); if (box.dataset.ready) { CFG_FIELDS.forEach(function (f) { var i = $('cfg_' + f[0]); if (i && document.activeElement !== i) i.value = game.config[f[0]]; }); return; }
+    box.dataset.ready = '1';
+    CFG_FIELDS.forEach(function (f) {
+      var row = document.createElement('div'); row.className = 'row';
+      var lab = document.createElement('label'); lab.textContent = f[1]; lab.htmlFor = 'cfg_' + f[0];
+      var inp = document.createElement('input'); inp.type = 'number'; inp.id = 'cfg_' + f[0]; inp.step = f[2]; inp.inputMode = 'decimal'; inp.value = game.config[f[0]];
+      inp.addEventListener('change', function () { var p = {}; p[f[0]] = inp.value; game.setConfig(p); inp.value = game.config[f[0]]; });
+      row.appendChild(lab); row.appendChild(inp); box.appendChild(row);
+    });
+  }
+  var uidN = 0;
+  function uid() { return 'adm-' + Date.now() + '-' + (++uidN); }
+  function openAdmin(open) {
+    $('admin').classList.toggle('open', open);
+    clearInterval(statTimer); statTimer = null;
+    if (open) { renderRk10(); renderStatus(); refreshSndRows(); statTimer = setInterval(renderStatus, 1000); }
+  }
+  function applyLiveMode() {
+    $('gear').classList.toggle('hide', !!game.config.liveMode);
+    $('hud').className = game.config.tiktokSafe ? 'tk' : '';
+    $('cTk').checked = !!game.config.tiktokSafe; $('cMason').checked = !!game.config.masonDriven; $('cEco').checked = !!game.config.ecoMode; Snd.setVol();
+  }
+  function renderRk10() {
+    var box = $('rk10'); box.textContent = '';
+    function section(title, rows, fmtRow) {
+      var h = document.createElement('h4'); h.textContent = title; box.appendChild(h);
+      var ol = document.createElement('ol');
+      if (!rows.length) { var e = document.createElement('li'); e.style.listStyle = 'none'; e.style.marginLeft = '-20px'; e.style.opacity = '.6'; e.textContent = 'sem registros ainda'; ol.appendChild(e); }
+      rows.forEach(function (r) { var li = document.createElement('li'); li.textContent = fmtRow(r); ol.appendChild(li); });
+      box.appendChild(ol);
+    }
+    section('HOJE (TOP 10)', game.topRank(10, 'day'), function (r) { return r.name + ' — ' + fmt(r.pts) + ' blocos'; });
+    section('GERAL (TOP 10)', game.topRank(10), function (r) { return r.name + ' — ' + fmt(r.pts) + ' blocos'; });
+    section('DESTRUIDORES (TOP 5)', game.topRuin(5), function (r) { return r.name + ' — ' + fmt(r.blocks) + ' blocos' + (r.layers ? ' · ' + r.layers + ' camada(s) quebrada(s)' : ''); });
+  }
+  function renderStatus() {
+    var mins = Math.floor((Date.now() - perf.start) / 60000);
+    $('stMsg').textContent = 'Quadros/s agora: ' + perf.fps + ' · quadros lentos (>100 ms): ' + perf.slow + ' · pior quadro: ' + Math.round(perf.maxMs) + ' ms · sessão: ' + mins + ' min · modo economia: ' + (game.config.ecoMode ? 'sim' : 'não') +
+      ' · Tela ligada (wake lock): ' + (wl ? 'sim' : (navigator.wakeLock ? 'não ativo' : 'indisponível neste navegador')) +
+      ' · Salvamento local: ' + (storageOk ? 'ok' : 'BLOQUEADO') + ' · Armazenamento persistente: ' + (persisted === null ? 'desconhecido' : persisted ? 'sim' : 'não') +
+      ' · Blocos criados/destruídos: ' + fmt(game.stats.built) + '/' + fmt(game.stats.destroyed);
+  }
+  var statTimer = null;
+  $('gear').addEventListener('click', function () { openAdmin(true); });
+  $('aClose').addEventListener('click', function () { openAdmin(false); });
+  document.querySelectorAll('[data-add]').forEach(function (b) { b.addEventListener('click', function () { game.addBlocks(Number(b.dataset.add), null, 'admin'); }); });
+  document.querySelectorAll('[data-gift]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var nm = ($('tUser').value || 'Teste').trim().slice(0, 24) || 'Teste';
+      live.emit({ id: uid(), type: 'gift', user: { id: 'teste-' + nm.toLowerCase(), name: nm }, giftName: b.dataset.gift, count: 1 });
+    });
+  });
+  $('aPause').addEventListener('click', function () { var p = !game.isPaused(); game.setPaused(p); $('aPause').textContent = p ? 'Retomar' : 'Pausar'; feed(p ? 'Construção pausada' : 'Construção retomada'); });
+  $('aLive').addEventListener('click', function () { game.setConfig({ liveMode: true }); openAdmin(false); });
+  $('aReset').addEventListener('click', function () { $('confirm').classList.add('open'); });
+  $('cNo').addEventListener('click', function () { $('confirm').classList.remove('open'); });
+  $('cYes').addEventListener('click', function () { $('confirm').classList.remove('open'); game.reset(); openAdmin(false); });
+  live.registerAdapter('stress', TorreCore.createDemoAdapter(400));
+  $('aStress').addEventListener('click', function () { live.start('stress'); feed('Estresse: eventos falsos por 60 s'); setTimeout(function () { live.stop('stress'); feed('Estresse encerrado'); }, 60000); });
+  $('aPerfReset').addEventListener('click', function () { perf.slow = 0; perf.maxMs = 0; perf.start = Date.now(); renderStatus(); });
+  $('cDemo').addEventListener('change', function (e) { if (e.target.checked) live.start('demo'); else live.stop('demo'); });
+  $('cEco').addEventListener('change', function (e) { game.setConfig({ ecoMode: e.target.checked }); });
+  $('cMason').addEventListener('change', function (e) { game.setConfig({ masonDriven: e.target.checked }); });
+  $('cTk').addEventListener('change', function (e) { game.setConfig({ tiktokSafe: e.target.checked }); });
+  $('cSound').addEventListener('change', function (e) { game.setConfig({ sound: e.target.checked }); });
+  // Triplo toque no canto inferior direito reabre o painel no modo live.
+  var taps = [];
+  $('hot').addEventListener('click', function () {
+    var n = Date.now(); taps = taps.filter(function (t) { return n - t < 900; }); taps.push(n);
+    if (taps.length >= 3) { taps = []; game.setConfig({ liveMode: false }); openAdmin(true); }
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'a' || e.key === 'A') { game.setConfig({ liveMode: false }); openAdmin(!$('admin').classList.contains('open')); } });
+
+  /* ---------- Backup do progresso ---------- */
+  var impArmed = 0;
+  function bkMsg(t) { $('bkMsg').textContent = t; }
+  $('bkGen').addEventListener('click', function () {
+    var code = 'TI1:' + btoa(unescape(encodeURIComponent(game.exportData()))); $('bkText').value = code;
+    try { navigator.clipboard.writeText(code).then(function () { bkMsg('Código gerado e copiado. Guarde em um lugar seguro.'); }, function () { bkMsg('Código gerado: copie o texto acima.'); }); }
+    catch (e) { bkMsg('Código gerado: copie o texto acima.'); }
+  });
+  $('bkClr').addEventListener('click', function () { $('bkText').value = ''; bkMsg(''); });
+  $('bkImp').addEventListener('click', function () {
+    var t = $('bkText').value.trim(), json = null; if (t.indexOf('TI1:') === 0) t = t.slice(4);
+    try { json = decodeURIComponent(escape(atob(t))); } catch (e) { json = null; }
+    if (!json) { bkMsg('Código inválido.'); return; }
+    if (Date.now() - impArmed > 6000) { impArmed = Date.now(); bkMsg('Isto SUBSTITUI o progresso atual. Toque em Importar de novo em até 6 s para confirmar.'); return; }
+    impArmed = 0; bkMsg(game.importData(json) ? 'Progresso restaurado ✓ (' + fmt(game.total) + ' blocos).' : 'Código inválido.');
+  });
+
+  /* ---------- Sons personalizados ---------- */
+  SND_SLOTS.forEach(function (sl) {
+    var row = document.createElement('div'); row.className = 'row';
+    var lab = document.createElement('label'); lab.innerHTML = ''; lab.textContent = sl[1] + ' — ';
+    var stt = document.createElement('span'); stt.id = 'snd_' + sl[0]; stt.textContent = 'padrão'; lab.appendChild(stt);
+    var f = document.createElement('input'); f.type = 'file'; f.accept = 'audio/*';
+    var ou = document.createElement('button'); ou.className = 'mini'; ou.textContent = '▶'; ou.addEventListener('click', function () { Snd.test(sl[0]); });
+    var rm = document.createElement('button'); rm.className = 'mini'; rm.textContent = '✕'; rm.addEventListener('click', function () { delete Snd.buf[sl[0]]; SndDB.del(sl[0]); refreshSndRows(); });
+    f.addEventListener('change', function () {
+      var file = f.files && f.files[0]; if (!file) return;
+      if (file.size > 1500000) { feed('Áudio grande demais (máx. 1,5 MB)'); f.value = ''; return; }
+      var rd = new FileReader(); Snd.unlock();
+      rd.onload = function () { SndDB.put(sl[0], rd.result, function (ok) { if (!ok) feed('Não foi possível salvar o som'); }); if (Snd.ctx) Snd.decode(sl[0], rd.result); f.value = ''; };
+      rd.readAsArrayBuffer(file);
+    });
+    row.appendChild(lab); row.appendChild(f); row.appendChild(ou); row.appendChild(rm); $('sndRows').appendChild(row);
+  });
+
+  /* ---------- Ponte com o servidor de eventos (WebSocket) ----------
+     Recebe JSON no formato dos LIVE EVENTS e entrega à camada LIVE EVENTS (que valida e evita duplicidade). */
+  function createBridge(url, onStatus) {
+    var ws = null, timer = null, stopped = true, delay = 1500, emitFn = null;
+    function connect() {
+      if (stopped) return;
+      try { ws = new WebSocket(url); } catch (e) { onStatus('Endereço inválido ou bloqueado.'); return; }
+      ws.onopen = function () { delay = 1500; onStatus('Conectado ✓'); };
+      ws.onmessage = function (ev) { if (typeof ev.data !== 'string' || ev.data.length > 4096) return; try { emitFn(JSON.parse(ev.data)); } catch (e) {} };
+      ws.onclose = function () { if (stopped) return; onStatus('Reconectando…'); timer = setTimeout(connect, delay); delay = Math.min(delay * 1.7, 15000); };
+      ws.onerror = function () { try { ws.close(); } catch (e) {} };
+    }
+    return {
+      start: function (emit) { emitFn = emit; stopped = false; onStatus('Conectando…'); connect(); },
+      stop: function () { stopped = true; clearTimeout(timer); try { if (ws) ws.close(); } catch (e) {} onStatus('Desconectado.'); }
+    };
+  }
+  function brStatus(t) { $('brMsg').textContent = t; }
+  function bridgeConnect() {
+    game.setConfig({ bridgeUrl: $('brUrl').value });
+    if (!game.config.bridgeUrl) { brStatus('Endereço inválido: use ws:// ou wss://'); return; }
+    live.stop('bridge'); live.registerAdapter('bridge', createBridge(game.config.bridgeUrl, brStatus)); live.start('bridge');
+    game.setConfig({ bridgeOn: true });
+  }
+  $('brOn').addEventListener('click', bridgeConnect);
+  $('brOff').addEventListener('click', function () { live.stop('bridge'); game.setConfig({ bridgeOn: false }); });
+  $('brUrl').value = game.config.bridgeUrl;
+
+  /* ---------- Início, tela ligada, salvamento ---------- */
+  var wl = null, persisted = null, hiddenAt = 0;
+  function wake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { wl = l; l.addEventListener('release', function () { wl = null; }); }).catch(function () {}); } catch (e) {} }
+  $('startBtn').addEventListener('click', function () {
+    Snd.unlock(); wake(); started = true; $('start').classList.remove('open'); last = performance.now();
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(function (ok) { persisted = ok; }); } catch (e) {}
+    if (game.config.bridgeOn && game.config.bridgeUrl) bridgeConnect();
+    if (!storageOk) feed('⚠ Armazenamento bloqueado: o progresso não será salvo');
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); game.save(); }
+    else {
+      last = performance.now();
+      if (started && hiddenAt) { var n = game.catchUp((Date.now() - hiddenAt) / 1000); if (n > 0) feed('+' + fmt(n) + ' blocos do tempo em segundo plano'); }
+      hiddenAt = 0; if (started && !wl) wake();
+    }
+  });
+  window.addEventListener('pagehide', function () { game.save(); });
+  window.addEventListener('beforeunload', function () { game.save(); });
+  window.addEventListener('resize', function () { layout(); camTarget = camY = computeCam(); resetMason(); });
+  window.addEventListener('orientationchange', function () { setTimeout(function () { layout(); camTarget = camY = computeCam(); resetMason(); }, 250); });
+  document.addEventListener('touchmove', function (e) { if (!e.target.closest || !e.target.closest('#admin')) e.preventDefault(); }, { passive: false });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  /* ---------- Inicialização ---------- */
+  layout(); camTarget = camY = computeCam(); resetMason();
+  renderCfg(); $('cSound').checked = game.config.sound; applyLiveMode(); updateHud();
+  requestAnimationFrame(frame);
+
+  // API pública para integração futura (console, adapters do TikTok, testes)
+  window.TorreInfinita = { game: game, liveEvents: live, core: TorreCore };
+})();
+</script>
+</body>
+</html>
